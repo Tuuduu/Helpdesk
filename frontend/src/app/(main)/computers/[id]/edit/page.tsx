@@ -12,8 +12,8 @@ import {
   type ComputerStatus,
   type ComputerKind,
 } from "@/lib/constants";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { GlassPanel, Button, Input, Select, Spinner } from "@/components/ui";
+import { RoleGuard } from "@/components/shared/RoleGuard";
 import { StorageInputList } from "@/components/computers/StorageInputList";
 import { MacAddressInputList } from "@/components/computers/MacAddressInputList";
 import { AccessoryInputList } from "@/components/computers/AccessoryInputList";
@@ -39,6 +39,7 @@ export default function EditComputerPage() {
   const [original, setOriginal] = useState<ComputerResponse | null>(null);
 
   const [brand, setBrand] = useState("");
+  const [assetNumber, setAssetNumber] = useState("");
   const [model, setModel] = useState("");
   const [monitor, setMonitor] = useState("");
   const [cpu, setCpu] = useState("");
@@ -61,6 +62,7 @@ export default function EditComputerPage() {
       const c = res.data;
       setOriginal(c);
       setBrand(c.brand);
+      setAssetNumber(c.assetNumber ?? "");
       setModel(c.model);
       setMonitor(c.monitor ?? "");
       setCpu(c.cpu);
@@ -86,7 +88,11 @@ export default function EditComputerPage() {
       );
       setKind((c.kind ?? "Desktop") as ComputerKind);
       setAccessories(
-        (c.accessories ?? []).map((a) => ({ name: a.name, note: a.note }))
+        (c.accessories ?? []).map((a) => ({
+          name: a.name,
+          assetNumber: a.assetNumber,
+          note: a.note,
+        }))
       );
     } else {
       toast.error(res.errors?.[0] || "Олдсонгүй");
@@ -105,6 +111,7 @@ export default function EditComputerPage() {
     const body: UpdateComputerRequest = {
       kind,
       brand,
+      assetNumber: assetNumber.trim() || undefined,
       model,
       monitor: monitor || undefined,
       cpu,
@@ -139,19 +146,32 @@ export default function EditComputerPage() {
 
   if (!original) return null;
 
+  // Компьютерийн мэдээлэл засах эрх зөвхөн SuperAdmin-д (backend PUT policy-той ижил)
   return (
-    <>
-      <PageHeader
-        title={`Засах: ${original.brand} ${original.model}`}
-        description={original.assetCode}
-      />
+    <RoleGuard roles={["SuperAdmin"]}>
+    <div className="animate-float-up">
+      {/* Toolbar: гарчиг + код */}
+      <div className="flex flex-wrap items-center gap-3 mx-0.5 mb-4">
+        <h3 className="m-0 text-base font-bold text-[var(--text)] tracking-[-0.3px]">
+          Засах: {original.brand} {original.model}
+        </h3>
+        <span className="font-mono text-[11.5px] font-semibold text-[var(--primary2)] bg-[var(--surface2)] border border-[var(--hair)] px-2.5 py-[3px] rounded-full">
+          {original.assetCode}
+        </span>
+      </div>
 
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Тоног төхөөрөмж
             </h3>
+            <Input
+              label="Хөрөнгийн дугаар (санхүү)"
+              value={assetNumber}
+              onChange={(e) => setAssetNumber(e.target.value)}
+              placeholder="Ж: ХД-2026-0042 (заавал биш)"
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Брэнд"
@@ -193,7 +213,7 @@ export default function EditComputerPage() {
           </GlassPanel>
 
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Сүлжээ ба төлөв
             </h3>
             <div className="space-y-4">
@@ -219,7 +239,7 @@ export default function EditComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               MAC хаягууд
             </h3>
             <MacAddressInputList
@@ -229,7 +249,7 @@ export default function EditComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Тип
             </h3>
             <div className="grid grid-cols-2 gap-3 max-w-md">
@@ -244,20 +264,24 @@ export default function EditComputerPage() {
                     className={cn(
                       "flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all text-left",
                       selected
-                        ? "border-primary bg-primary/5 shadow-sm"
-                        : "border-gray-200 bg-white hover:border-primary/50"
+                        ? "border-[var(--primary)] bg-[var(--ring)] shadow-sm"
+                        : "border-[var(--hair)] bg-[var(--surface2)] hover:border-[var(--primary2)]"
                     )}
                   >
                     <Icon
                       className={cn(
                         "w-5 h-5",
-                        selected ? "text-primary" : "text-gray-400"
+                        selected
+                          ? "text-[var(--primary2)]"
+                          : "text-[var(--text3)]"
                       )}
                     />
                     <span
                       className={cn(
                         "text-sm font-semibold",
-                        selected ? "text-primary" : "text-gray-700"
+                        selected
+                          ? "text-[var(--primary2)]"
+                          : "text-[var(--text2)]"
                       )}
                     >
                       {COMPUTER_KIND_LABELS[k]}
@@ -269,21 +293,21 @@ export default function EditComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Хадгалах төхөөрөмж
             </h3>
             <StorageInputList storages={storages} onChange={setStorages} />
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-3">
               Дагалдах хэрэгсэл
             </h3>
             <AccessoryInputList items={accessories} onChange={setAccessories} />
           </GlassPanel>
         </div>
 
-        <div className="flex items-center gap-3 mt-6">
+        <div className="flex items-center gap-3 mt-5">
           <Button type="submit" loading={saving}>
             Хадгалах
           </Button>
@@ -292,6 +316,7 @@ export default function EditComputerPage() {
           </Button>
         </div>
       </form>
-    </>
+    </div>
+    </RoleGuard>
   );
 }

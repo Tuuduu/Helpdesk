@@ -18,6 +18,11 @@ export function getDefaultPathForRole(role: UserRole | null | undefined): string
       return "/dashboard";
     case "ITStorekeeper":
       return "/transfers";
+    // Нягтлан — компанийн хөрөнгө; ХН менежер — нөөц данс (хоёулаа /computers,
+    // хуудас нь рольд тааруулсан анхдагч scope-тэй)
+    case "Accountant":
+    case "HRManager":
+      return "/computers";
     case "User":
       return "/my-computers";
     default:

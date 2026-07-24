@@ -21,6 +21,16 @@ public class User : BaseEntity
     // is shown on the public login page so external requesters can call them.
     public bool ShowOnLoginPage { get; set; } = false;
 
+    // When true, this account represents a reserve/warehouse pool ("Нөөц данс").
+    // Computers owned by such accounts are treated as reserve stock, not assigned to an end-user.
+    public bool IsReserveAccount { get; set; } = false;
+
+    // SuperAdmin-аас Admin/Accountant/HRManager рольд олгодог нэмэлт эрхүүд.
+    // SuperAdmin эдгээр флагаас үл хамааран бүх эрхтэй.
+    public bool CanAddComputers { get; set; } = false;
+    public bool CanViewReports { get; set; } = false;
+    public bool CanViewVendors { get; set; } = false;
+
     // Navigation
     public Company Company { get; set; } = null!;
     public Department? Department { get; set; }

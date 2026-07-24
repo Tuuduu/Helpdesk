@@ -13,6 +13,7 @@ public class ComputerAccessoryConfiguration : IEntityTypeConfiguration<ComputerA
         builder.Property(a => a.Id).HasDefaultValueSql("gen_random_uuid()");
 
         builder.Property(a => a.Name).HasMaxLength(150).IsRequired();
+        builder.Property(a => a.AssetNumber).HasMaxLength(100);
         builder.Property(a => a.Note).HasMaxLength(500);
 
         builder.HasOne(a => a.Computer)

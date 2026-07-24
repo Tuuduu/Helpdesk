@@ -33,6 +33,8 @@ public class TicketListItem
     public Guid Id { get; set; }
     public string TicketNumber { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
+    // Жагсаалтын мөрөнд гарчгийн ард харагдах тайлбар (дизайн)
+    public string Description { get; set; } = string.Empty;
     public string CompanyName { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
@@ -44,12 +46,13 @@ public class TicketListItem
 public class TicketResponse : TicketListItem
 {
     public string CallType { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;
     public string? Position { get; set; }
     public string? Department { get; set; }
     public string? ComputerNumber { get; set; }
     public bool IsGuest { get; set; }
+    // Тикет үүсгэсэн хэрэглэгч — үнэлгээ өгөх эрхийг UI талд тодорхойлоход хэрэглэнэ
+    public Guid? RequestedById { get; set; }
     public Guid? AssignedToId { get; set; }
     public string? ClosedByName { get; set; }
     public DateTime? ClosedAt { get; set; }

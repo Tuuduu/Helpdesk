@@ -6,6 +6,9 @@ public class Computer : BaseEntity
 {
     public string AssetCode { get; set; } = string.Empty;
 
+    // Санхүүгийн хөрөнгийн дугаар (гар бүртгэл, заавал биш)
+    public string? AssetNumber { get; set; }
+
     // Тип: Суурин (Desktop) эсвэл Зөөврийн (Laptop)
     public ComputerKind Kind { get; set; } = ComputerKind.Desktop;
 

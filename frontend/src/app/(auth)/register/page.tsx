@@ -1,26 +1,33 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, User, Phone, Monitor, Briefcase } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { registerUser } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { GlassPanel, Button, Input, Select } from "@/components/ui";
-import { Logo } from "@/components/layout/Logo";
+import { AuthPrimaryButton } from "@/components/login/AuthPrimaryButton";
+import { AuthSelect } from "@/components/login/AuthSelect";
+import { lblStyle, fieldStyle } from "@/components/login/authStyles";
 import Link from "next/link";
-import toast from "react-hot-toast";
 
-interface CompanyOption {
-  id: string;
-  name: string;
-}
+interface CompanyOption { id: string; name: string; }
+interface DepartmentOption { id: string; name: string; }
 
-interface DepartmentOption {
-  id: string;
-  name: string;
-  companyId: string;
-}
+const CARD_STYLE: CSSProperties = {
+  position: "relative",
+  zIndex: 2,
+  width: "min(620px,94vw)",
+  padding: "34px 36px 30px",
+  borderRadius: "26px",
+  background: "var(--card)",
+  border: "1px solid var(--glass-hi)",
+  boxShadow: "var(--shadow-lg)",
+  color: "var(--text)",
+  animation: "floatUp .55s .06s cubic-bezier(.2,.8,.2,1) both",
+};
+
+const req = <span style={{ color: "var(--rose)" }}>*</span>;
 
 export default function RegisterPage() {
   const { isAuthenticated, refreshUser } = useAuth();
@@ -29,6 +36,7 @@ export default function RegisterPage() {
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState({
     fullName: "",
@@ -46,41 +54,31 @@ export default function RegisterPage() {
     api.get<CompanyOption[]>("/companies").then((res) => {
       if (res.success && res.data) setCompanies(res.data);
     });
+    api.get<DepartmentOption[]>("/departments").then((res) => {
+      if (res.success && res.data) setDepartments(res.data);
+    });
   }, []);
-
-  // Компани сонгоход тухайн компанийн хэлтсүүдийг ачаалах
-  useEffect(() => {
-    if (!form.companyId) {
-      setDepartments([]);
-      return;
-    }
-    api
-      .get<DepartmentOption[]>("/departments", { companyId: form.companyId })
-      .then((res) => {
-        if (res.success && res.data) setDepartments(res.data);
-        else setDepartments([]);
-      });
-  }, [form.companyId]);
 
   useEffect(() => {
     if (isAuthenticated) router.push("/dashboard");
   }, [isAuthenticated, router]);
 
-  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  const set = (field: keyof typeof form) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
+    setError("");
     if (form.password !== form.confirmPassword) {
-      toast.error("Нууц үг таарахгүй байна");
+      setError("Нууц үг таарахгүй байна");
       return;
     }
     if (form.password.length < 6) {
-      toast.error("Нууц үг хамгийн багадаа 6 тэмдэгт байх ёстой");
+      setError("Нууц үг хамгийн багадаа 6 тэмдэгт байх ёстой");
       return;
     }
     if (!form.companyId) {
-      toast.error("Компани сонгоно уу");
+      setError("Компани сонгоно уу");
       return;
     }
 
@@ -98,123 +96,110 @@ export default function RegisterPage() {
 
     if (res.success) {
       await refreshUser();
-      toast.success("Амжилттай бүртгэгдлээ");
       router.push("/tickets/create");
     } else {
-      toast.error(res.message || res.errors?.[0] || "Бүртгэл амжилтгүй");
+      setError(res.message || res.errors?.[0] || "Бүртгэл амжилтгүй");
     }
     setLoading(false);
   };
 
   return (
-    <div className="max-w-lg mx-auto w-full">
-    <GlassPanel variant="elevated" padding="lg" className="w-full">
-      <div className="flex justify-center mb-5">
-        <Logo variant="full" theme="light" />
-      </div>
-
-      <div className="text-center mb-6">
-        <h1 className="text-xl font-bold text-gray-900">Бүртгүүлэх</h1>
-        <p className="text-sm text-gray-500 mt-1">Шинэ хэрэглэгч бүртгүүлэх</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <Input
-          label="Овог нэр *"
-          placeholder="Бат-Эрдэнэ Болд"
-          value={form.fullName}
-          onChange={set("fullName")}
-          icon={<User className="w-4 h-4" />}
-          required
-        />
-        <Input
-          label="Имэйл *"
-          type="email"
-          placeholder="email@company.mn"
-          value={form.email}
-          onChange={set("email")}
-          icon={<Mail className="w-4 h-4" />}
-          required
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Нууц үг *"
-            type="password"
-            placeholder="••••••••"
-            value={form.password}
-            onChange={set("password")}
-            icon={<Lock className="w-4 h-4" />}
-            required
-          />
-          <Input
-            label="Нууц үг давтах *"
-            type="password"
-            placeholder="••••••••"
-            value={form.confirmPassword}
-            onChange={set("confirmPassword")}
-            icon={<Lock className="w-4 h-4" />}
-            required
-          />
-        </div>
-        <Select
-          label="Компани *"
-          options={[
-            { value: "", label: "Компани сонгох..." },
-            ...companies.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          value={form.companyId}
-          onChange={(e) => {
-            set("companyId")(e);
-            // Компани солигдоход хэлтсийг арилгана
-            setForm((prev) => ({ ...prev, departmentId: "" }));
-          }}
-          required
-        />
-        <Select
-          label="Хэлтэс"
-          options={[
-            { value: "", label: form.companyId ? "Хэлтэс сонгох..." : "Эхлээд компани сонгоно уу" },
-            ...departments.map((d) => ({ value: d.id, label: d.name })),
-          ]}
-          value={form.departmentId}
-          onChange={set("departmentId")}
-        />
-        <Input
-          label="Албан тушаал"
-          placeholder="Менежер, Инженер..."
-          value={form.position}
-          onChange={set("position")}
-          icon={<Briefcase className="w-4 h-4" />}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Утас"
-            placeholder="+976 xxxxxxxx"
-            value={form.phoneNumber}
-            onChange={set("phoneNumber")}
-            icon={<Phone className="w-4 h-4" />}
-          />
-          <Input
-            label="Компьютерийн №"
-            placeholder="PC-001"
-            value={form.computerNumber}
-            onChange={set("computerNumber")}
-            icon={<Monitor className="w-4 h-4" />}
-          />
-        </div>
-
-        <Button type="submit" loading={loading} className="w-full mt-1" size="lg">
+    <div style={CARD_STYLE}>
+      <div style={{ textAlign: "center", marginBottom: "20px" }}>
+        <h2 style={{ margin: "0 0 4px", fontSize: "22px", fontWeight: 800, letterSpacing: "-.5px" }}>
           Бүртгүүлэх
-        </Button>
+        </h2>
+        <p style={{ margin: 0, fontSize: "13px", color: "var(--text2)" }}>
+          Шинэ хэрэглэгчийн бүртгэл
+        </p>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+      >
+        <div>
+          <label style={lblStyle}>Овог нэр {req}</label>
+          <input value={form.fullName} onChange={set("fullName")} placeholder="Бат-Эрдэнэ Болд" style={fieldStyle} required />
+        </div>
+        <div>
+          <label style={lblStyle}>Имэйл {req}</label>
+          <input value={form.email} onChange={set("email")} type="email" placeholder="email@company.mn" style={fieldStyle} required />
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div>
+            <label style={lblStyle}>Нууц үг {req}</label>
+            <input value={form.password} onChange={set("password")} type="password" placeholder="••••••••" style={fieldStyle} required />
+          </div>
+          <div>
+            <label style={lblStyle}>Давтах {req}</label>
+            <input value={form.confirmPassword} onChange={set("confirmPassword")} type="password" placeholder="••••••••" style={fieldStyle} required />
+          </div>
+        </div>
+
+        <div>
+          <label style={lblStyle}>Компани {req}</label>
+          <AuthSelect
+            value={form.companyId}
+            onChange={(v) => setForm((f) => ({ ...f, companyId: v }))}
+            options={companies.map((c) => ({ value: c.id, label: c.name }))}
+            placeholder="Компани сонгох..."
+          />
+        </div>
+
+        <div>
+          <label style={lblStyle}>Хэлтэс</label>
+          <AuthSelect
+            value={form.departmentId}
+            onChange={(v) => setForm((f) => ({ ...f, departmentId: v }))}
+            options={departments.map((d) => ({ value: d.id, label: d.name }))}
+            placeholder="Хэлтэс сонгох..."
+          />
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div>
+            <label style={lblStyle}>Утас</label>
+            <input value={form.phoneNumber} onChange={set("phoneNumber")} placeholder="+976 ..." style={fieldStyle} />
+          </div>
+          <div>
+            <label style={lblStyle}>Компьютер №</label>
+            <input value={form.computerNumber} onChange={set("computerNumber")} placeholder="PC-001" style={fieldStyle} />
+          </div>
+        </div>
+
+        {error && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "9px 12px",
+              borderRadius: "11px",
+              background: "color-mix(in srgb,var(--rose) 11%,transparent)",
+              border: "1px solid color-mix(in srgb,var(--rose) 25%,transparent)",
+            }}
+          >
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--rose)" }} strokeWidth={2.2} />
+            <span style={{ fontSize: "12.5px", color: "var(--rose)", fontWeight: 600 }}>{error}</span>
+          </div>
+        )}
+
+        <AuthPrimaryButton type="submit" loading={loading}>
+          Бүртгүүлэх
+        </AuthPrimaryButton>
       </form>
 
-      <p className="text-center text-sm text-gray-500 mt-4">
+      <p style={{ textAlign: "center", fontSize: "13px", color: "var(--text2)", margin: "16px 0 0" }}>
         Бүртгэлтэй юу?{" "}
-        <Link href="/login" className="text-primary font-medium hover:underline">
+        <Link href="/login" style={{ color: "var(--primary2)", fontWeight: 600 }} className="hover:underline">
           Нэвтрэх
         </Link>
       </p>
-    </GlassPanel>
     </div>
   );
 }

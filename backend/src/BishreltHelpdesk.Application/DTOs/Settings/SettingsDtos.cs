@@ -73,6 +73,10 @@ public class BrandingConfig
     public string CompanyName { get; set; } = "BISHRELT";
     public string CompanySubtitle { get; set; } = "GROUP";
     public string LogoText { get; set; } = "BG";
+    // Нэвтрэх хуудасны footer-т харагдах холбоо барих мэдээлэл
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? ContactAddress { get; set; }
 }
 
 public class UpdateBrandingRequest
@@ -80,4 +84,7 @@ public class UpdateBrandingRequest
     public string CompanyName { get; set; } = string.Empty;
     public string CompanySubtitle { get; set; } = string.Empty;
     public string LogoText { get; set; } = string.Empty;
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? ContactAddress { get; set; }
 }

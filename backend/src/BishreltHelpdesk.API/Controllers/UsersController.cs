@@ -71,11 +71,34 @@ public class UsersController : ControllerBase
                 fullName = u.FullName,
                 position = u.Position,
                 companyId = u.CompanyId,
-                departmentName = u.Department != null ? u.Department.Name : null
+                departmentName = u.Department != null ? u.Department.Name : null,
+                isReserveAccount = u.IsReserveAccount
             })
             .ToListAsync();
 
         return Ok(ApiResponse<object>.Ok(users));
+    }
+
+    /// <summary>
+    /// Идэвхтэй нөөц (агуулах) данснууд — "Нөөц данс руу шилжүүлэх" сонголтод.
+    /// </summary>
+    [HttpGet("reserve-accounts")]
+    public async Task<IActionResult> GetReserveAccounts()
+    {
+        var accounts = await _context.Users
+            .Include(u => u.Company)
+            .Where(u => u.IsActive && u.IsReserveAccount)
+            .OrderBy(u => u.FullName)
+            .Select(u => new
+            {
+                id = u.Id,
+                fullName = u.FullName,
+                companyId = u.CompanyId,
+                companyName = u.Company.Name
+            })
+            .ToListAsync();
+
+        return Ok(ApiResponse<object>.Ok(accounts));
     }
 
     [HttpGet("{id:guid}")]

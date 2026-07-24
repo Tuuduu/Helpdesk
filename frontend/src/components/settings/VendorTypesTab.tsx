@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -13,8 +13,6 @@ import {
   ConfirmDialog,
   Badge,
   Spinner,
-  Table,
-  type Column,
 } from "@/components/ui";
 import type {
   VendorType,
@@ -130,108 +128,74 @@ export function VendorTypesTab() {
     setDeleting(false);
   };
 
-  const columns: Column<VendorType>[] = [
-    {
-      key: "sortOrder",
-      header: "#",
-      width: "w-12",
-      render: (t) => (
-        <span className="text-xs text-gray-400 font-mono">{t.sortOrder}</span>
-      ),
-    },
-    {
-      key: "name",
-      header: "Нэр",
-      render: (t) => (
-        <div>
-          <p className="font-medium text-gray-900 text-sm">{t.name}</p>
-          {t.description && (
-            <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">
-              {t.description}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "vendorCount",
-      header: "Харилцагч",
-      align: "right" as const,
-      render: (t) => (
-        <span className="text-sm font-medium text-gray-700">
-          {t.vendorCount}
-        </span>
-      ),
-    },
-    {
-      key: "isActive",
-      header: "Төлөв",
-      render: (t) => (
-        <Badge
-          variant="custom"
-          size="sm"
-          className={
-            t.isActive
-              ? "bg-green-50 text-green-700 border-green-200"
-              : "bg-gray-50 text-gray-500 border-gray-200"
-          }
-        >
-          {t.isActive ? "Идэвхтэй" : "Идэвхгүй"}
-        </Badge>
-      ),
-    },
-    {
-      key: "id",
-      header: "",
-      align: "right" as const,
-      render: (t) => (
-        <div className="flex items-center justify-end gap-1">
-          {isSuperAdmin && (
-            <>
-              <button
-                onClick={() => openEdit(t)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-primary hover:bg-primary/5 transition-colors"
-                title="Засах"
-              >
-                <Pencil className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setDeleteTarget(t)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
-                title="Устгах"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
-
   return (
     <>
-      <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">Нийт {types.length} төрөл</p>
-        {isSuperAdmin && (
-          <Button icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
-            Төрөл нэмэх
-          </Button>
-        )}
-      </div>
+      {/* Дизайн: vendor types chip panel */}
+      <GlassPanel padding="none" className="max-w-[640px] p-[22px]">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">
+              Харилцагчийн төрөл
+            </h3>
+            <p className="text-xs text-[var(--text2)]">
+              Нийт {types.length} төрөл
+            </p>
+          </div>
+          {isSuperAdmin && (
+            <Button icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
+              Төрөл нэмэх
+            </Button>
+          )}
+        </div>
 
-      <GlassPanel padding="none">
         {loading ? (
-          <div className="flex justify-center py-16">
+          <div className="flex items-center justify-center py-10">
             <Spinner size="lg" />
           </div>
+        ) : types.length === 0 ? (
+          <p className="text-[13px] text-[var(--text3)] text-center py-8">
+            Төрөл байхгүй байна
+          </p>
         ) : (
-          <Table
-            columns={columns}
-            data={types}
-            rowKey={(t) => t.id}
-            emptyMessage="Төрөл байхгүй байна"
-          />
+          <div className="flex flex-wrap gap-[9px]">
+            {types.map((t) => (
+              <span
+                key={t.id}
+                title={t.description || undefined}
+                className={`inline-flex items-center gap-2 text-[12.5px] font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--hair)] rounded-[10px] py-[7px] pl-[13px] pr-[9px] ${
+                  t.isActive ? "" : "opacity-70"
+                }`}
+              >
+                {t.name}
+                <span className="text-[11px] font-bold text-[var(--text3)]">
+                  {t.vendorCount}
+                </span>
+                {!t.isActive && (
+                  <Badge variant="neutral" size="sm">
+                    Идэвхгүй
+                  </Badge>
+                )}
+                {isSuperAdmin && (
+                  <>
+                    <button
+                      onClick={() => openEdit(t)}
+                      title="Засах"
+                      className="w-[18px] h-[18px] rounded-full flex items-center justify-center bg-[var(--hair)] text-[var(--text2)] hover:bg-[var(--primary2)] hover:text-white transition-colors"
+                    >
+                      <Pencil className="w-[10px] h-[10px]" />
+                    </button>
+                    <button
+                      onClick={() => setDeleteTarget(t)}
+                      title="Устгах"
+                      className="w-[18px] h-[18px] rounded-full flex items-center justify-center bg-[var(--hair)] text-[var(--text2)] hover:bg-[var(--rose)] hover:text-white transition-colors"
+                    >
+                      <X className="w-[11px] h-[11px]" />
+                    </button>
+                  </>
+                )}
+              </span>
+            ))}
+          </div>
         )}
       </GlassPanel>
 
@@ -284,9 +248,9 @@ export function VendorTypesTab() {
                 onChange={(e) =>
                   setForm({ ...form, isActive: e.target.checked })
                 }
-                className="w-4 h-4 rounded"
+                className="w-4 h-4 rounded accent-[var(--primary)]"
               />
-              <span className="text-sm text-gray-700">Идэвхтэй</span>
+              <span className="text-sm text-[var(--text2)]">Идэвхтэй</span>
             </label>
           )}
         </div>

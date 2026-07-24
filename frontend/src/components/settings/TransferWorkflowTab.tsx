@@ -20,7 +20,6 @@ import {
   Input,
   Select,
   Spinner,
-  Badge,
 } from "@/components/ui";
 import type {
   TransferWorkflowStep,
@@ -34,6 +33,15 @@ const WORKFLOW_TYPE_LABELS: Record<WorkflowTypeValue, string> = {
   Repair: "Засвар",
   Retirement: "Акт хасагдалт",
 };
+
+/** Дизайн: алхмын дугаарын tile өнгөнүүд */
+const STEP_COLORS = [
+  "var(--blue)",
+  "var(--violet)",
+  "var(--teal)",
+  "var(--warn)",
+  "var(--rose)",
+];
 
 interface CompanyOption {
   id: string;
@@ -214,7 +222,7 @@ export function TransferWorkflowTab() {
       </div>
 
       {!isSuperAdmin && (
-        <p className="text-xs text-gray-500 mb-3 flex items-center gap-1.5">
+        <p className="text-[11px] text-[var(--text3)] mb-3 flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5" />
           Зөвхөн SuperAdmin workflow засах эрхтэй (доорх форм read-only).
         </p>
@@ -228,16 +236,19 @@ export function TransferWorkflowTab() {
         <>
           {/* Topology preview */}
           <GlassPanel className="mb-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">
               Шилжүүлгийн урсгал
             </h3>
+            <p className="text-xs text-[var(--text2)] mb-3">
+              Компьютер шилжүүлэхэд дамжих алхмууд
+            </p>
             <TopologyView steps={steps} users={users} />
           </GlassPanel>
 
           {/* Step editor */}
           <GlassPanel>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-gray-900">
+              <h3 className="text-[14.5px] font-bold text-[var(--text)]">
                 Дунд шатны алхмууд ({steps.length})
               </h3>
               {isSuperAdmin && (
@@ -254,7 +265,7 @@ export function TransferWorkflowTab() {
             </div>
 
             {steps.length === 0 ? (
-              <div className="text-center py-10 text-gray-500 text-sm">
+              <div className="text-center py-10 text-[var(--text3)] text-[13px]">
                 Алхам тохируулаагүй байна. Шилжүүлгийн хүсэлт User-аас Receiver
                 руу шууд очно.
               </div>
@@ -263,10 +274,15 @@ export function TransferWorkflowTab() {
                 {steps.map((step, i) => (
                   <div
                     key={i}
-                    className="bg-white/50 border border-gray-100 rounded-xl p-4"
+                    className="rounded-[14px] border border-[var(--hair)] bg-[var(--surface2)] p-4"
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <Badge variant="info">{`#${i + 1}`}</Badge>
+                      <div
+                        className="w-[38px] h-[38px] rounded-xl flex items-center justify-center text-white font-extrabold text-[15px] shrink-0"
+                        style={{ background: STEP_COLORS[i % STEP_COLORS.length] }}
+                      >
+                        {i + 1}
+                      </div>
                       <Input
                         value={step.name}
                         onChange={(e) => updateStepName(i, e.target.value)}
@@ -275,27 +291,48 @@ export function TransferWorkflowTab() {
                         className="flex-1"
                       />
                       {isSuperAdmin && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={<Trash2 className="w-4 h-4" />}
+                        <button
                           onClick={() => removeStep(i)}
-                        />
+                          title="Устгах"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text3)] hover:bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] hover:text-[var(--rose)] transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       )}
                     </div>
 
-                    <div className="text-xs text-gray-500 mb-2">
+                    <div className="text-[11px] text-[var(--text3)] mb-2">
                       Батлагчдыг сонгоно ({step.approverUserIds.length} сонгосон)
                     </div>
                     <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                       {users.length === 0 ? (
-                        <span className="text-xs text-gray-400 italic">
+                        <span className="text-xs text-[var(--text3)] italic">
                           Эхлээд компани сонгоно уу
                         </span>
                       ) : (
                         users.map((u) => {
                           const selected = step.approverUserIds.includes(u.id);
                           const isCrossCompany = u.companyId !== companyId;
+                          const chipStyle: React.CSSProperties = selected
+                            ? {
+                                background:
+                                  "linear-gradient(135deg, var(--primary), var(--primary2))",
+                                color: "var(--on-primary)",
+                                borderColor: "transparent",
+                              }
+                            : isCrossCompany
+                            ? {
+                                background:
+                                  "color-mix(in srgb, var(--warn) 10%, transparent)",
+                                color: "var(--warn)",
+                                borderColor:
+                                  "color-mix(in srgb, var(--warn) 30%, transparent)",
+                              }
+                            : {
+                                background: "var(--surface2)",
+                                color: "var(--text2)",
+                                borderColor: "var(--hair)",
+                              };
                           return (
                             <button
                               key={u.id}
@@ -303,12 +340,9 @@ export function TransferWorkflowTab() {
                               disabled={!isSuperAdmin}
                               onClick={() => toggleApprover(i, u.id)}
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                                selected
-                                  ? "bg-primary text-white border-primary"
-                                  : isCrossCompany
-                                  ? "bg-amber-50 text-amber-700 border-amber-200 hover:border-amber-400"
-                                  : "bg-white text-gray-700 border-gray-200 hover:border-primary"
-                              } ${!isSuperAdmin ? "opacity-60 cursor-default" : ""}`}
+                                !isSuperAdmin ? "opacity-60 cursor-default" : ""
+                              }`}
+                              style={chipStyle}
                               title={
                                 isCrossCompany
                                   ? `${u.companyName ?? "Бусад компани"} (Супер админ)`
@@ -361,7 +395,7 @@ function TopologyView({
         <Node
           icon={<User className="w-5 h-5" />}
           title="Хүсэлт гаргагч"
-          color="from-gray-500 to-gray-700"
+          color="var(--mut)"
           subtitle="Эзэмшигч"
         />
 
@@ -381,7 +415,7 @@ function TopologyView({
         <Node
           icon={<Inbox className="w-5 h-5" />}
           title="Хүлээн авагч"
-          color="from-blue-500 to-blue-700"
+          color="var(--blue)"
           subtitle="ToUser"
         />
       </div>
@@ -405,12 +439,13 @@ function Node({
   return (
     <div className="flex flex-col items-center w-44 flex-shrink-0">
       <div
-        className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${color} text-white flex items-center justify-center shadow-md`}
+        className="w-[42px] h-[42px] rounded-xl text-white flex items-center justify-center shadow-md"
+        style={{ background: color }}
       >
         {icon}
       </div>
-      <div className="text-xs text-gray-500 mt-2">{subtitle}</div>
-      <div className="text-sm font-semibold text-gray-900 text-center">
+      <div className="text-[11px] text-[var(--text3)] mt-2">{subtitle}</div>
+      <div className="text-[13px] font-semibold text-[var(--text)] text-center">
         {title}
       </div>
       {body && <div className="mt-2 w-full">{body}</div>}
@@ -420,8 +455,8 @@ function Node({
 
 function ArrowOnly() {
   return (
-    <div className="flex items-center justify-center px-2 self-start mt-7">
-      <ArrowRight className="w-5 h-5 text-primary" />
+    <div className="flex items-center justify-center px-2 self-start mt-[14px]">
+      <ArrowRight className="w-5 h-5 text-[var(--text3)]" />
     </div>
   );
 }
@@ -444,11 +479,11 @@ function ArrowAndNode({
         }
         title={step.name || `Алхам ${stepIndex + 1}`}
         subtitle="Дунд шат"
-        color="from-purple-500 to-primary"
+        color={`linear-gradient(135deg, var(--violet), var(--primary2))`}
         body={
-          <div className="text-[10px] text-center text-gray-600 max-h-12 overflow-hidden">
+          <div className="text-[10px] text-center text-[var(--text2)] max-h-12 overflow-hidden">
             {step.approverUserIds.length === 0 ? (
-              <span className="text-amber-600 italic">
+              <span className="text-[var(--warn)] italic">
                 Батлагч сонгоогүй
               </span>
             ) : (

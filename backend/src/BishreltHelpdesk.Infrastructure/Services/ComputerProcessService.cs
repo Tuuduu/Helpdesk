@@ -41,11 +41,23 @@ public class ComputerProcessService : IComputerProcessService
         var req = await LoadRequestAsync(id);
 
         var userId = _currentUser.UserId;
+        var role = _currentUser.Role;
+        // Жагсаалт (GetListAsync)-тай ижил харагдах хүрээ — иймд жагсаалтад
+        // харагдсан мөр дээр дархад detail нь 403 өгөхгүй.
+        // Глобал: SuperAdmin/Admin/МТ инженер бүгдийг; Нягтлан/ХН өөрийн компани;
+        // бусад зөвхөн өөрийн үүсгэсэн; approver үргэлж харна.
+        var isGlobal = role == UserRole.SuperAdmin
+            || role == UserRole.Admin
+            || role == UserRole.ITStorekeeper;
+        var isCompanyOverseer =
+            (role == UserRole.Accountant || role == UserRole.HRManager)
+            && _currentUser.CompanyId != null
+            && _currentUser.CompanyId == req.Computer.CompanyId;
+
         var canSee =
-            userId == req.RequestedByUserId
-            || _currentUser.Role == UserRole.SuperAdmin
-            || (_currentUser.Role == UserRole.Admin
-                && _currentUser.CompanyId == req.Computer.CompanyId)
+            isGlobal
+            || isCompanyOverseer
+            || userId == req.RequestedByUserId
             || (userId.HasValue
                 && await IsAnyStepApproverAsync(req.Computer.CompanyId, req.Type, userId.Value));
 
@@ -265,6 +277,51 @@ public class ComputerProcessService : IComputerProcessService
             });
         }
         return result;
+    }
+
+    public async Task<List<ProcessRequestListItem>> GetListAsync(WorkflowType type)
+    {
+        var userId = _currentUser.UserId;
+        var role = _currentUser.Role;
+        var companyId = _currentUser.CompanyId;
+        // Глобал харагч: SuperAdmin/Admin/МТ инженер бүгдийг харна.
+        // Бусад: өөрийн үүсгэсэн эсвэл өөрийн компанийн компьютерийн хүсэлтүүд.
+        var isGlobal = role == UserRole.SuperAdmin
+            || role == UserRole.Admin
+            || role == UserRole.ITStorekeeper;
+
+        var query = _context.ComputerProcessRequests
+            .Include(r => r.Computer)
+            .Include(r => r.RequestedByUser)
+            .Where(r => r.Type == type);
+
+        if (!isGlobal)
+        {
+            // Нягтлан/ХН өөрийн компанийхыг, бусад нь зөвхөн өөрийн үүсгэснийг харна
+            // (GetByIdAsync-ийн харагдах хүрээтэй ижил — 403 зөрчилгүй)
+            var isOverseer = role == UserRole.Accountant || role == UserRole.HRManager;
+            query = isOverseer
+                ? query.Where(r =>
+                    r.RequestedByUserId == userId ||
+                    (companyId != null && r.Computer.CompanyId == companyId))
+                : query.Where(r => r.RequestedByUserId == userId);
+        }
+
+        return await query
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new ProcessRequestListItem
+            {
+                Id = r.Id,
+                Type = r.Type,
+                ComputerId = r.ComputerId,
+                AssetCode = r.Computer.AssetCode,
+                ComputerLabel = r.Computer.Brand + " " + r.Computer.Model,
+                RequestedByName = r.RequestedByUser.FullName,
+                Status = r.Status.ToString(),
+                Description = r.Description,
+                CreatedAt = r.CreatedAt
+            })
+            .ToListAsync();
     }
 
     public async Task<List<ProcessRequestListItem>> GetByComputerAsync(Guid computerId, WorkflowType? type = null)

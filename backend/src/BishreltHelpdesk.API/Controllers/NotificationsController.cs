@@ -19,9 +19,9 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetMy()
+    public async Task<IActionResult> GetMy([FromQuery] int limit = 30)
     {
-        var result = await _notificationService.GetMyNotificationsAsync();
+        var result = await _notificationService.GetMyNotificationsAsync(limit);
         return Ok(ApiResponse<List<NotificationResponse>>.Ok(result));
     }
 

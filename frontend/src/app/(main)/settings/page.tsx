@@ -8,22 +8,29 @@ import { DepartmentsTab } from "@/components/settings/DepartmentsTab";
 import { TransferWorkflowTab } from "@/components/settings/TransferWorkflowTab";
 import { VendorTypesTab } from "@/components/settings/VendorTypesTab";
 import { api } from "@/lib/api";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { RoleGuard } from "@/components/shared/RoleGuard";
 import {
   GlassPanel, Button, Input, Textarea, Modal, ConfirmDialog, Select,
   Badge, Spinner, Table, type Column,
 } from "@/components/ui";
-import { TICKET_PRIORITY_LABELS, TICKET_PRIORITY_COLORS, type TicketPriority } from "@/lib/constants";
+import { TICKET_PRIORITY_LABELS, type TicketPriority } from "@/lib/constants";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
+import { useTheme, ACCENT_OPTIONS } from "@/context/ThemeContext";
 import { useBranding } from "@/context/BrandingContext";
 
 const PRIORITY_OPTIONS = Object.entries(TICKET_PRIORITY_LABELS).map(([value, label]) => ({
   value,
   label,
 }));
+
+/** Дизайн: зэрэглэл бүрийн color-mix pill (Badge variant) */
+const PRIORITY_VARIANT: Record<TicketPriority, "neutral" | "info" | "warning" | "danger"> = {
+  Low: "neutral",
+  Medium: "info",
+  High: "warning",
+  Urgent: "danger",
+};
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -55,49 +62,50 @@ type Tab = "companies" | "departments" | "transferWorkflow" | "callTypes" | "ven
 // ── Main page ──────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, canViewVendors } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>("companies");
 
-  const allTabs: { id: Tab; label: string; icon: React.ReactNode; superAdminOnly?: boolean }[] = [
+  const allTabs: { id: Tab; label: string; icon: React.ReactNode; superAdminOnly?: boolean; hidden?: boolean }[] = [
     { id: "companies" as Tab,   label: "Компаниуд",      icon: <Building2 className="w-4 h-4" /> },
     { id: "departments" as Tab, label: "Хэлтэс",          icon: <UsersIcon className="w-4 h-4" /> },
     { id: "transferWorkflow" as Tab, label: "Шилжүүлгийн урсгал", icon: <ArrowLeftRight className="w-4 h-4" /> },
     { id: "callTypes" as Tab,   label: "Дуудлагын төрөл", icon: <Phone className="w-4 h-4" /> },
-    { id: "vendorTypes" as Tab, label: "Харилцагч төрөл", icon: <BookUser className="w-4 h-4" /> },
+    // Харилцагч лавлах харах эрхгүй бол төрлийн tab нь ч 403 өгөх тул нууна
+    { id: "vendorTypes" as Tab, label: "Харилцагч төрөл", icon: <BookUser className="w-4 h-4" />, hidden: !canViewVendors },
     { id: "appearance" as Tab,  label: "Харагдах байдал", icon: <Palette className="w-4 h-4" /> },
     { id: "branding" as Tab,    label: "Брэнд",           icon: <Monitor className="w-4 h-4" />, superAdminOnly: true },
   ];
-  const tabs = allTabs.filter(t => !t.superAdminOnly || isSuperAdmin);
+  const tabs = allTabs.filter(t => (!t.superAdminOnly || isSuperAdmin) && !t.hidden);
 
   return (
     <RoleGuard roles={["SuperAdmin", "Admin"]}>
-      <PageHeader title="Тохиргоо" description="Системийн тохиргоог удирдах" />
+      <div className="animate-float-up">
+        {/* Tab pills (дизайн) */}
+        <div className="flex gap-1 p-1 mb-5 rounded-[14px] bg-[var(--surface2)] border border-[var(--hair)] w-fit flex-wrap">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-[12.5px] font-semibold transition-all ${
+                activeTab === tab.id
+                  ? "btn-primary-grad"
+                  : "text-[var(--text2)] hover:text-[var(--text)] hover:bg-[var(--surface3)]"
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-xl w-fit flex-wrap">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
-        ))}
+        {activeTab === "companies"  && <CompaniesTab />}
+        {activeTab === "departments" && <DepartmentsTab />}
+        {activeTab === "transferWorkflow" && <TransferWorkflowTab />}
+        {activeTab === "callTypes"  && <CallTypesTab />}
+        {activeTab === "vendorTypes" && <VendorTypesTab />}
+        {activeTab === "appearance" && <AppearanceTab />}
+        {activeTab === "branding"   && isSuperAdmin && <BrandingTab />}
       </div>
-
-      {activeTab === "companies"  && <CompaniesTab />}
-      {activeTab === "departments" && <DepartmentsTab />}
-      {activeTab === "transferWorkflow" && <TransferWorkflowTab />}
-      {activeTab === "callTypes"  && <CallTypesTab />}
-      {activeTab === "vendorTypes" && <VendorTypesTab />}
-      {activeTab === "appearance" && <AppearanceTab />}
-      {activeTab === "branding"   && isSuperAdmin && <BrandingTab />}
     </RoleGuard>
   );
 }
@@ -202,10 +210,10 @@ function CompaniesTab() {
       key: "name",
       header: "Нэр",
       render: (c) => (
-        <div>
-          <p className="font-medium text-gray-900 text-sm">{c.name}</p>
+        <div className="min-w-0">
+          <p className="font-semibold text-[13px] text-[var(--text)]">{c.name}</p>
           {c.description && (
-            <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{c.description}</p>
+            <p className="text-[11px] text-[var(--text3)] mt-0.5 line-clamp-1">{c.description}</p>
           )}
         </div>
       ),
@@ -214,10 +222,10 @@ function CompaniesTab() {
       key: "phone",
       header: "Холбоо барих",
       render: (c) => (
-        <div className="text-xs text-gray-600 space-y-0.5">
+        <div className="text-[11.5px] text-[var(--text2)] space-y-0.5">
           {c.phone && <p>{c.phone}</p>}
-          {c.email && <p>{c.email}</p>}
-          {!c.phone && !c.email && <span className="text-gray-300">—</span>}
+          {c.email && <p className="text-[var(--text3)]">{c.email}</p>}
+          {!c.phone && !c.email && <span className="text-[var(--text3)]">—</span>}
         </div>
       ),
     },
@@ -225,30 +233,26 @@ function CompaniesTab() {
       key: "address",
       header: "Хаяг",
       render: (c) => (
-        <span className="text-xs text-gray-500">{c.address || "—"}</span>
+        <span className="text-[11.5px] text-[var(--text3)]">{c.address || "—"}</span>
       ),
     },
     {
       key: "ticketCount",
       header: "Тикет",
       align: "right" as const,
-      render: (c) => <span className="text-sm font-medium text-gray-700">{c.ticketCount}</span>,
+      render: (c) => <span className="text-[13px] font-bold text-[var(--text2)]">{c.ticketCount}</span>,
     },
     {
       key: "userCount",
       header: "Хэрэглэгч",
       align: "right" as const,
-      render: (c) => <span className="text-sm font-medium text-gray-700">{c.userCount}</span>,
+      render: (c) => <span className="text-[13px] font-bold text-[var(--text2)]">{c.userCount}</span>,
     },
     {
       key: "isActive",
       header: "Төлөв",
       render: (c) => (
-        <Badge variant="custom" size="sm"
-          className={c.isActive
-            ? "bg-green-50 text-green-700 border-green-200"
-            : "bg-gray-50 text-gray-500 border-gray-200"
-          }>
+        <Badge variant={c.isActive ? "success" : "neutral"} size="sm">
           {c.isActive ? "Идэвхтэй" : "Идэвхгүй"}
         </Badge>
       ),
@@ -258,18 +262,18 @@ function CompaniesTab() {
       header: "",
       align: "right" as const,
       render: (c) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-0.5">
           {isSuperAdmin && (
             <>
               <button onClick={() => openEdit(c)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-primary hover:bg-primary/5 transition-colors"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text3)] hover:bg-[var(--surface2)] hover:text-[var(--primary2)] transition-colors"
                 title="Засах">
-                <Pencil className="w-4 h-4" />
+                <Pencil className="w-3.5 h-3.5" />
               </button>
               <button onClick={() => setDeleteTarget(c)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text3)] hover:bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] hover:text-[var(--rose)] transition-colors"
                 title="Устгах">
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </>
           )}
@@ -281,7 +285,7 @@ function CompaniesTab() {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">Нийт {companies.length} компани</p>
+        <p className="text-[12.5px] text-[var(--text3)]">Нийт {companies.length} компани</p>
         {isSuperAdmin && (
           <Button icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
             Компани нэмэх
@@ -289,18 +293,16 @@ function CompaniesTab() {
         )}
       </div>
 
-      <GlassPanel padding="none">
-        {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" /></div>
-        ) : (
-          <Table
-            columns={columns}
-            data={companies}
-            rowKey={(c) => c.id}
-            emptyMessage="Компани байхгүй байна"
-          />
-        )}
-      </GlassPanel>
+      {loading ? (
+        <div className="glass flex justify-center py-16"><Spinner size="lg" /></div>
+      ) : (
+        <Table
+          columns={columns}
+          data={companies}
+          rowKey={(c) => c.id}
+          emptyMessage="Компани байхгүй байна"
+        />
+      )}
 
       {/* Create/Edit modal */}
       <Modal
@@ -356,9 +358,9 @@ function CompaniesTab() {
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="w-4 h-4 rounded"
+                className="w-4 h-4 rounded accent-[var(--primary)]"
               />
-              <span className="text-sm text-gray-700">Идэвхтэй</span>
+              <span className="text-sm text-[var(--text2)]">Идэвхтэй</span>
             </label>
           )}
         </div>
@@ -481,16 +483,16 @@ function CallTypesTab() {
       key: "sortOrder",
       header: "#",
       width: "w-12",
-      render: (ct) => <span className="text-xs text-gray-400 font-mono">{ct.sortOrder}</span>,
+      render: (ct) => <span className="text-xs text-[var(--text3)] font-mono">{ct.sortOrder}</span>,
     },
     {
       key: "label",
       header: "Нэр",
       render: (ct) => (
-        <div>
-          <p className="font-medium text-gray-900 text-sm">{ct.label}</p>
+        <div className="min-w-0">
+          <p className="font-semibold text-[13px] text-[var(--text)]">{ct.label}</p>
           {ct.description && (
-            <p className="text-xs text-gray-400 mt-0.5">{ct.description}</p>
+            <p className="text-[11px] text-[var(--text3)] mt-0.5">{ct.description}</p>
           )}
         </div>
       ),
@@ -499,7 +501,7 @@ function CallTypesTab() {
       key: "code",
       header: "Код",
       render: (ct) => (
-        <span className="font-mono text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+        <span className="font-mono text-[11px] font-semibold bg-[var(--surface2)] text-[var(--text2)] px-2 py-0.5 rounded-[7px]">
           {ct.code}
         </span>
       ),
@@ -508,8 +510,7 @@ function CallTypesTab() {
       key: "defaultPriority",
       header: "Анхдагч зэрэглэл",
       render: (ct) => (
-        <Badge variant="custom" size="sm"
-          className={TICKET_PRIORITY_COLORS[ct.defaultPriority as TicketPriority] ?? "bg-gray-50 text-gray-600 border-gray-200"}>
+        <Badge variant={PRIORITY_VARIANT[ct.defaultPriority as TicketPriority] ?? "neutral"} size="sm">
           {TICKET_PRIORITY_LABELS[ct.defaultPriority as TicketPriority] ?? ct.defaultPriority}
         </Badge>
       ),
@@ -518,11 +519,7 @@ function CallTypesTab() {
       key: "isActive",
       header: "Төлөв",
       render: (ct) => (
-        <Badge variant="custom" size="sm"
-          className={ct.isActive
-            ? "bg-green-50 text-green-700 border-green-200"
-            : "bg-gray-50 text-gray-500 border-gray-200"
-          }>
+        <Badge variant={ct.isActive ? "success" : "neutral"} size="sm">
           {ct.isActive ? "Идэвхтэй" : "Идэвхгүй"}
         </Badge>
       ),
@@ -532,18 +529,18 @@ function CallTypesTab() {
       header: "",
       align: "right" as const,
       render: (ct) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-0.5">
           {isSuperAdmin && (
             <>
               <button onClick={() => openEdit(ct)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-primary hover:bg-primary/5 transition-colors"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text3)] hover:bg-[var(--surface2)] hover:text-[var(--primary2)] transition-colors"
                 title="Засах">
-                <Pencil className="w-4 h-4" />
+                <Pencil className="w-3.5 h-3.5" />
               </button>
               <button onClick={() => setDeleteTarget(ct)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text3)] hover:bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] hover:text-[var(--rose)] transition-colors"
                 title="Устгах">
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </>
           )}
@@ -555,7 +552,7 @@ function CallTypesTab() {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">Нийт {callTypes.length} төрөл</p>
+        <p className="text-[12.5px] text-[var(--text3)]">Нийт {callTypes.length} төрөл</p>
         {isSuperAdmin && (
           <Button icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
             Дуудлагын төрөл нэмэх
@@ -563,18 +560,16 @@ function CallTypesTab() {
         )}
       </div>
 
-      <GlassPanel padding="none">
-        {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" /></div>
-        ) : (
-          <Table
-            columns={columns}
-            data={callTypes}
-            rowKey={(ct) => ct.id}
-            emptyMessage="Дуудлагын төрөл байхгүй"
-          />
-        )}
-      </GlassPanel>
+      {loading ? (
+        <div className="glass flex justify-center py-16"><Spinner size="lg" /></div>
+      ) : (
+        <Table
+          columns={columns}
+          data={callTypes}
+          rowKey={(ct) => ct.id}
+          emptyMessage="Дуудлагын төрөл байхгүй"
+        />
+      )}
 
       {/* Create/Edit modal */}
       <Modal
@@ -597,7 +592,7 @@ function CallTypesTab() {
                 onChange={(e) => setForm({ ...form, code: e.target.value.replace(/\s/g, "") })}
                 placeholder="жнь: OnSite"
               />
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-[11px] text-[var(--text3)] mt-1">
                 Тикетэд хадгалагдах дотоод код. Үүсгэсний дараа өөрчлөх боломжгүй.
               </p>
             </div>
@@ -632,9 +627,9 @@ function CallTypesTab() {
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="w-4 h-4 rounded"
+                className="w-4 h-4 rounded accent-[var(--primary)]"
               />
-              <span className="text-sm text-gray-700">Идэвхтэй</span>
+              <span className="text-sm text-[var(--text2)]">Идэвхтэй</span>
             </label>
           )}
         </div>
@@ -656,49 +651,79 @@ function CallTypesTab() {
 // ── Appearance tab (all roles) ──────────────────────────────────────
 
 function AppearanceTab() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, accent, setAccent } = useTheme();
 
   const options = [
     {
       id: "light" as const,
       label: "Цайвар",
-      description: "Цагаан дэвсгэртэй, тод байдал",
-      icon: <Sun className="w-6 h-6 text-amber-500" />,
+      description: "Цагаан дэвсгэр, тод",
+      icon: <Sun className="w-6 h-6" style={{ color: "#f5b301" }} />,
     },
     {
       id: "dark" as const,
       label: "Харанхуй",
-      description: "Нүдэнд тааламжтай, бага гэрлийн горим",
-      icon: <Moon className="w-6 h-6 text-indigo-400" />,
+      description: "Нүдэнд тааламжтай",
+      icon: <Moon className="w-6 h-6" style={{ color: "#8b87ff" }} />,
     },
   ];
 
   return (
-    <GlassPanel>
-      <h3 className="text-sm font-semibold text-gray-900 mb-1">Харагдах байдал</h3>
-      <p className="text-xs text-gray-500 mb-5">Системийн дэвсгэр өнгийг сонгоно уу</p>
+    <GlassPanel className="max-w-[520px]">
+      <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">Харагдах байдал</h3>
+      <p className="text-xs text-[var(--text2)] mb-[18px]">Системийн дэвсгэр өнгийг сонгоно уу</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[13px]">
         {options.map((opt) => (
           <button
             key={opt.id}
             onClick={() => setTheme(opt.id)}
-            className={`flex flex-col items-center gap-3 p-5 rounded-xl border-2 transition-all text-center ${
-              theme === opt.id
-                ? "border-primary bg-primary/5 shadow-sm"
-                : "border-gray-200 hover:border-gray-300 bg-transparent"
-            }`}
+            className="flex items-center gap-3.5 p-4 rounded-[14px] transition-all text-left"
+            style={{
+              border: theme === opt.id
+                ? "1.5px solid var(--primary2)"
+                : "1px solid var(--hair)",
+              background: theme === opt.id
+                ? "color-mix(in srgb, var(--primary2) 8%, transparent)"
+                : "var(--surface2)",
+            }}
           >
             {opt.icon}
-            <div>
-              <p className={`text-sm font-semibold ${theme === opt.id ? "text-primary" : "text-gray-700"}`}>
-                {opt.label}
-              </p>
-              <p className="text-xs text-gray-400 mt-0.5">{opt.description}</p>
+            <div className="flex-1">
+              <p className="text-[13.5px] font-bold text-[var(--text)]">{opt.label}</p>
+              <p className="text-[11px] text-[var(--text3)] mt-0.5">{opt.description}</p>
             </div>
             {theme === opt.id && (
-              <div className="w-2 h-2 rounded-full bg-primary" />
+              <div className="w-2 h-2 rounded-full" style={{ background: "var(--primary2)" }} />
             )}
+          </button>
+        ))}
+      </div>
+
+      {/* Accent өнгө (дизайн: data-accent) */}
+      <h3 className="text-[14.5px] font-bold text-[var(--text)] mt-7 mb-1">Гол өнгө</h3>
+      <p className="text-xs text-[var(--text2)] mb-[18px]">Товч, идэвхтэй элементүүдийн өнгө</p>
+
+      <div className="flex gap-[13px]">
+        {ACCENT_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            onClick={() => setAccent(opt.value)}
+            className="flex items-center gap-2.5 px-4 py-3 rounded-[14px] transition-all"
+            style={{
+              border: accent === opt.value
+                ? "1.5px solid var(--primary2)"
+                : "1px solid var(--hair)",
+              background: accent === opt.value
+                ? "color-mix(in srgb, var(--primary2) 8%, transparent)"
+                : "var(--surface2)",
+            }}
+          >
+            <span
+              className="w-5 h-5 rounded-full shrink-0"
+              style={{ background: opt.color, boxShadow: "inset 0 0 0 2px rgba(255,255,255,.35)" }}
+            />
+            <span className="text-[13px] font-semibold text-[var(--text)]">{opt.label}</span>
           </button>
         ))}
       </div>
@@ -709,17 +734,28 @@ function AppearanceTab() {
 // ── Branding tab (SuperAdmin only) ─────────────────────────────────
 
 function BrandingTab() {
-  const { companyName, companySubtitle, logoText, refresh } = useBranding();
+  const {
+    companyName, companySubtitle, logoText,
+    contactPhone, contactEmail, contactAddress, refresh,
+  } = useBranding();
   const [form, setForm] = useState({
     companyName: "",
     companySubtitle: "",
     logoText: "",
+    contactPhone: "",
+    contactEmail: "",
+    contactAddress: "",
   });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm({ companyName, companySubtitle, logoText });
-  }, [companyName, companySubtitle, logoText]);
+    setForm({
+      companyName, companySubtitle, logoText,
+      contactPhone: contactPhone ?? "",
+      contactEmail: contactEmail ?? "",
+      contactAddress: contactAddress ?? "",
+    });
+  }, [companyName, companySubtitle, logoText, contactPhone, contactEmail, contactAddress]);
 
   const handleSave = async () => {
     if (!form.companyName.trim()) { toast.error("Компанийн нэр оруулна уу"); return; }
@@ -730,6 +766,9 @@ function BrandingTab() {
       companyName: form.companyName.trim(),
       companySubtitle: form.companySubtitle.trim(),
       logoText: form.logoText.trim().slice(0, 3),
+      contactPhone: form.contactPhone.trim(),
+      contactEmail: form.contactEmail.trim(),
+      contactAddress: form.contactAddress.trim(),
     });
     if (res.success) {
       await refresh();
@@ -741,24 +780,32 @@ function BrandingTab() {
   };
 
   return (
-    <GlassPanel>
-      <h3 className="text-sm font-semibold text-gray-900 mb-1">Брэнд тохиргоо</h3>
-      <p className="text-xs text-gray-500 mb-5">
+    <GlassPanel className="max-w-[440px]">
+      <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">Брэнд тохиргоо</h3>
+      <p className="text-xs text-[var(--text2)] mb-4">
         Sidebar дахь лого болон компанийн нэрийг тохируулна уу
       </p>
 
-      <div className="space-y-4 max-w-sm">
-        {/* Preview */}
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-primary border border-primary/20">
-          <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold text-sm">
-            {form.logoText || "BG"}
-          </div>
-          <div>
-            <p className="text-white text-sm font-bold leading-tight">{form.companyName || "НЭРГҮЙ"}</p>
-            <p className="text-white/50 text-[10px] font-medium tracking-wider">{form.companySubtitle}</p>
-          </div>
+      {/* Preview (дизайн: sidebar gradient) */}
+      <div
+        className="flex items-center gap-3 px-4 py-3.5 rounded-[14px] mb-[18px]"
+        style={{ background: "linear-gradient(180deg, var(--sidebar), var(--sidebar2))" }}
+      >
+        <div
+          className="w-[42px] h-[42px] rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0"
+          style={{ background: "linear-gradient(140deg, #fff, #d8d9ff)", color: "#23224f" }}
+        >
+          {form.logoText || "BG"}
         </div>
+        <div className="leading-tight">
+          <p className="text-white text-sm font-bold">{form.companyName || "НЭРГҮЙ"}</p>
+          <p className="text-[10px] font-semibold tracking-[0.5px]" style={{ color: "rgba(255,255,255,.5)" }}>
+            {form.companySubtitle}
+          </p>
+        </div>
+      </div>
 
+      <div className="flex flex-col gap-[13px]">
         <Input
           label="Компанийн нэр"
           value={form.companyName}
@@ -778,10 +825,41 @@ function BrandingTab() {
             onChange={(e) => setForm({ ...form, logoText: e.target.value.slice(0, 3) })}
             placeholder="BG"
           />
-          <p className="text-xs text-gray-400 mt-1">Зураг байхгүй үед харагдах товч нэр</p>
+          <p className="text-[11px] text-[var(--text3)] mt-1">Зураг байхгүй үед харагдах товч нэр</p>
         </div>
 
-        <Button onClick={handleSave} loading={saving}>
+        {/* Нэвтрэх хуудасны footer холбоо барих мэдээлэл */}
+        <div className="mt-2 pt-4 border-t border-[var(--hair2)]">
+          <div className="text-[11px] font-bold uppercase tracking-[0.5px] text-[var(--text3)] mb-3">
+            Нэвтрэх хуудасны холбоо барих
+          </div>
+          <div className="flex flex-col gap-[13px]">
+            <Input
+              label="Утас"
+              value={form.contactPhone}
+              onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+              placeholder="7700-1234"
+            />
+            <Input
+              label="И-мэйл"
+              type="email"
+              value={form.contactEmail}
+              onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+              placeholder="help@bishrelt.mn"
+            />
+            <Input
+              label="Байршил"
+              value={form.contactAddress}
+              onChange={(e) => setForm({ ...form, contactAddress: e.target.value })}
+              placeholder="Бишрэлт төв, УБ"
+            />
+            <p className="text-[11px] text-[var(--text3)] -mt-1">
+              Нэвтрэх хуудасны доод хэсэгт харагдана. Хоосон бол үндсэн компанийн мэдээллийг ашиглана.
+            </p>
+          </div>
+        </div>
+
+        <Button onClick={handleSave} loading={saving} className="w-full mt-1">
           Хадгалах
         </Button>
       </div>

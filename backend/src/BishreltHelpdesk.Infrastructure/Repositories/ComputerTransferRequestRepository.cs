@@ -26,6 +26,7 @@ public class ComputerTransferRequestRepository : Repository<ComputerTransferRequ
             .Include(r => r.Computer)
             .Include(r => r.FromUser)
             .Include(r => r.ToUser)
+                .ThenInclude(u => u.Department)
             .AsQueryable();
     }
 }

@@ -2,6 +2,7 @@ export { GlassPanel } from "./GlassPanel";
 export { Button } from "./Button";
 export { Input } from "./Input";
 export { Select } from "./Select";
+export { SelectMenu } from "./SelectMenu";
 export { SearchableSelect } from "./SearchableSelect";
 export type { SearchableOption } from "./SearchableSelect";
 export { Textarea } from "./Textarea";

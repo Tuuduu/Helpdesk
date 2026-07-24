@@ -14,7 +14,6 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { RoleGuard } from "@/components/shared/RoleGuard";
 import {
   GlassPanel,
@@ -47,33 +46,33 @@ const LEVEL_CONFIG: Record<
   AnnouncementLevel,
   {
     label: string;
-    badge: string;
-    accent: string;
+    variant: "info" | "warning" | "success" | "danger";
+    color: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   info: {
     label: "Мэдээлэл",
-    badge: "bg-blue-50 text-blue-700 border-blue-200",
-    accent: "text-blue-500",
+    variant: "info",
+    color: "var(--blue)",
     icon: Info,
   },
   warning: {
     label: "Анхааруулга",
-    badge: "bg-amber-50 text-amber-700 border-amber-200",
-    accent: "text-amber-500",
+    variant: "warning",
+    color: "var(--warn)",
     icon: AlertTriangle,
   },
   success: {
     label: "Амжилт",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    accent: "text-emerald-500",
+    variant: "success",
+    color: "var(--ok)",
     icon: CheckCircle2,
   },
   danger: {
     label: "Чухал",
-    badge: "bg-rose-50 text-rose-700 border-rose-200",
-    accent: "text-rose-500",
+    variant: "danger",
+    color: "var(--rose)",
     icon: XCircle,
   },
 };
@@ -197,84 +196,109 @@ export default function AnnouncementsPage() {
 
   return (
     <RoleGuard roles={["SuperAdmin", "Admin"]}>
-      <PageHeader
-        title="Мэдэгдэл"
-        description="Нэвтрэх хуудсанд гадны хэрэглэгчдэд харагдах зар мэдээ"
-        actions={
-          isAdminOrAbove && (
-            <Button icon={<Plus className="w-4 h-4" />} onClick={openCreate}>
+      <div className="animate-float-up">
+        <div className="flex items-center gap-3 mb-4">
+          <div
+            className="flex flex-1 items-start gap-2.5 px-3.5 py-[11px] rounded-[13px]"
+            style={{
+              background: "color-mix(in srgb, var(--blue) 8%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--blue) 20%, transparent)",
+            }}
+          >
+            <Megaphone
+              className="w-4 h-4 mt-0.5 shrink-0"
+              style={{ color: "var(--blue)" }}
+            />
+            <span className="text-[12px] leading-relaxed text-[var(--text2)]">
+              Нэвтрэх хуудсанд гадны хэрэглэгчдэд харагдах зар мэдээ. Нийт{" "}
+              <b className="text-[var(--text)]">{items.length}</b> мэдэгдэл.
+            </span>
+          </div>
+          {isAdminOrAbove && (
+            <Button
+              icon={<Plus className="w-4 h-4" />}
+              onClick={openCreate}
+              className="shrink-0"
+            >
               Мэдэгдэл нэмэх
             </Button>
-          )
-        }
-      />
-
-      <div className="mb-4 text-xs text-gray-500 px-1">
-        Нийт {items.length} мэдэгдэл
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <Spinner size="lg" />
+          )}
         </div>
-      ) : items.length === 0 ? (
-        <EmptyState message="Мэдэгдэл байхгүй — эхний мэдэгдлээ нэмж эхлээрэй" />
-      ) : (
-        <div className="space-y-3">
-          {items.map((a) => {
-            const cfg = LEVEL_CONFIG[a.level] ?? LEVEL_CONFIG.info;
-            const Icon = cfg.icon;
-            return (
-              <GlassPanel key={a.id} padding="md">
-                <div className="flex items-start gap-3">
-                  <div className={`mt-0.5 shrink-0 ${cfg.accent}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <h3 className="text-sm font-semibold text-gray-900">
-                        {a.title}
-                      </h3>
-                      <Badge variant="custom" size="sm" className={cfg.badge}>
-                        {cfg.label}
-                      </Badge>
-                      {!a.isActive && (
-                        <Badge variant="neutral" size="sm">
-                          Идэвхгүй
+
+        {loading ? (
+          <div className="flex items-center justify-center py-16">
+            <Spinner size="lg" />
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState message="Мэдэгдэл байхгүй — эхний мэдэгдлээ нэмж эхлээрэй" />
+        ) : (
+          <div className="flex flex-col gap-3">
+            {items.map((a) => {
+              const cfg = LEVEL_CONFIG[a.level] ?? LEVEL_CONFIG.info;
+              const Icon = cfg.icon;
+              return (
+                <GlassPanel
+                  key={a.id}
+                  padding="md"
+                  className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-lg)]"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        background: `color-mix(in srgb, ${cfg.color} 12%, transparent)`,
+                        color: cfg.color,
+                      }}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-[9px] flex-wrap">
+                        <h3 className="text-[15px] font-bold text-[var(--text)]">
+                          {a.title}
+                        </h3>
+                        <Badge variant={cfg.variant} size="sm">
+                          {cfg.label}
                         </Badge>
-                      )}
+                        {!a.isActive && (
+                          <Badge variant="neutral" size="sm">
+                            Идэвхгүй
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-[var(--text2)] whitespace-pre-wrap leading-[1.6] mt-2">
+                        {a.body}
+                      </p>
+                      <p className="text-[11px] text-[var(--text3)] mt-[9px]">
+                        {formatDateTime(a.updatedAt || a.createdAt)}
+                      </p>
                     </div>
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
-                      {a.body}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-2">
-                      {formatDateTime(a.updatedAt || a.createdAt)}
-                    </p>
+                    {isSuperAdmin && (
+                      <div className="flex items-center gap-[3px] shrink-0">
+                        <button
+                          onClick={() => openEdit(a)}
+                          className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center text-[var(--text3)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--primary2)]"
+                          title="Засах"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(a)}
+                          className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center text-[var(--text3)] transition-colors hover:bg-[color-mix(in_srgb,var(--rose)_12%,transparent)] hover:text-[var(--rose)]"
+                          title="Устгах"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {isSuperAdmin && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => openEdit(a)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-primary hover:bg-primary/5 transition-colors"
-                        title="Засах"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteTarget(a)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
-                        title="Устгах"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </GlassPanel>
-            );
-          })}
-        </div>
-      )}
+                </GlassPanel>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <Modal
         open={modalOpen}
@@ -297,9 +321,19 @@ export default function AnnouncementsPage() {
         }
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-100">
-            <Megaphone className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
-            <p className="text-xs text-blue-900 leading-relaxed">
+          <div
+            className="flex items-start gap-2.5 px-3.5 py-[11px] rounded-[13px]"
+            style={{
+              background: "color-mix(in srgb, var(--blue) 8%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--blue) 20%, transparent)",
+            }}
+          >
+            <Megaphone
+              className="w-4 h-4 mt-0.5 shrink-0"
+              style={{ color: "var(--blue)" }}
+            />
+            <p className="text-[12px] text-[var(--text2)] leading-relaxed">
               Энэ мэдэгдэл нэвтрэх хуудсанд гадны хэрэглэгчдэд харагдана.
               Богино, ойлгомжтой бичих нь чухал.
             </p>
@@ -343,9 +377,9 @@ export default function AnnouncementsPage() {
                 onChange={(e) =>
                   setForm({ ...form, isActive: e.target.checked })
                 }
-                className="w-4 h-4 rounded"
+                className="w-4 h-4 rounded accent-[var(--primary)]"
               />
-              <span className="text-sm text-gray-700">
+              <span className="text-[13px] text-[var(--text2)]">
                 Идэвхтэй (нэвтрэх хуудсанд харагдана)
               </span>
             </label>

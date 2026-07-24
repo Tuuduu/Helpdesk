@@ -1,7 +1,10 @@
 using System.Text;
 using BishreltHelpdesk.API.Authorization;
+using BishreltHelpdesk.API.Hubs;
 using BishreltHelpdesk.API.Middleware;
+using BishreltHelpdesk.API.Services;
 using BishreltHelpdesk.Application.Interfaces;
+using Microsoft.AspNetCore.SignalR;
 using BishreltHelpdesk.Domain.Enums;
 using BishreltHelpdesk.Domain.Interfaces;
 using BishreltHelpdesk.Domain.Interfaces.Repositories;
@@ -67,6 +70,13 @@ builder.Services.AddScoped<IPasswordHashService, PasswordHashService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddHttpContextAccessor();
 
+// ── Бодит цагийн (SignalR) + гадаад мэдэгдэл (Outlook/Teams) ──
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IExternalNotifier, ExternalNotifier>();
+
 // ──────────────────────────────────────────────
 // Authentication (JWT Bearer)
 // ──────────────────────────────────────────────
@@ -95,6 +105,20 @@ builder.Services.AddAuthentication(options =>
         NameClaimType = "fullName",
         RoleClaimType = "role"
     };
+
+    // SignalR: WebSocket холболт header дамжуулж чадахгүй тул
+    // access_token-ийг query string-ээс уншина (зөвхөн /hubs зам дээр)
+    options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                context.Token = accessToken;
+            return Task.CompletedTask;
+        }
+    };
 });
 
 // ──────────────────────────────────────────────
@@ -115,9 +139,27 @@ builder.Services.AddAuthorization(options =>
             UserRole.ITStorekeeper.ToString(),
             UserRole.SuperAdmin.ToString()));
 
+    options.AddPolicy(Policies.AssetViewers, policy =>
+        policy.RequireClaim("role",
+            UserRole.SuperAdmin.ToString(),
+            UserRole.Admin.ToString(),
+            UserRole.ITStorekeeper.ToString(),
+            UserRole.Accountant.ToString(),
+            UserRole.HRManager.ToString()));
+
     options.AddPolicy(Policies.Authenticated, policy =>
         policy.RequireAuthenticatedUser());
+
+    // Хэрэглэгч бүрийн эрхийн флагаар шалгах policy-ууд (PermissionHandler)
+    options.AddPolicy(Policies.CanAddComputers, policy =>
+        policy.Requirements.Add(new PermissionRequirement(UserPermission.AddComputers)));
+    options.AddPolicy(Policies.CanViewReports, policy =>
+        policy.Requirements.Add(new PermissionRequirement(UserPermission.ViewReports)));
+    options.AddPolicy(Policies.CanViewVendors, policy =>
+        policy.Requirements.Add(new PermissionRequirement(UserPermission.ViewVendors)));
 });
+
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionHandler>();
 
 // ──────────────────────────────────────────────
 // CORS
@@ -205,6 +247,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<EventsHub>("/hubs/events");
 
 // Seed database
 await DataSeeder.SeedAsync(app.Services);

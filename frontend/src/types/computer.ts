@@ -31,12 +31,30 @@ export interface ComputerImageDto {
 
 export interface ComputerAccessoryInput {
   name: string;
+  /** Дагалдах хэрэгслийн хөрөнгийн дугаар */
+  assetNumber?: string;
   note?: string;
 }
 
 export interface ComputerAccessoryDto {
   id: string;
   name: string;
+  assetNumber?: string;
+  note?: string;
+}
+
+/** Нөөц дансны хөдөлгөөний түүхийн мөр */
+export interface ReserveHistoryItem {
+  id: string;
+  computerId: string;
+  assetCode: string;
+  computerLabel: string;
+  /** "In" — нөөцөд орсон, "Out" — нөөцөөс гарсан */
+  direction: "In" | "Out";
+  fromUserName?: string;
+  toUserName: string;
+  reason?: string;
+  transferredAt: string;
   note?: string;
 }
 
@@ -57,6 +75,8 @@ export interface ComputerMacAddressDto {
 
 export interface CreateComputerRequest {
   kind: ComputerKind;
+  /** Санхүүгийн хөрөнгийн дугаар */
+  assetNumber?: string;
   brand: string;
   model: string;
   monitor?: string;
@@ -75,6 +95,7 @@ export interface CreateComputerRequest {
 
 export interface UpdateComputerRequest {
   kind: ComputerKind;
+  assetNumber?: string;
   brand: string;
   model: string;
   monitor?: string;
@@ -111,6 +132,8 @@ export interface ComputerListItem {
 export interface ComputerResponse extends ComputerListItem {
   ownerUserId: string;
   companyId: string;
+  /** Санхүүгийн хөрөнгийн дугаар */
+  assetNumber?: string;
   monitor?: string;
   gpu?: string;
   department?: string;
@@ -127,6 +150,7 @@ export interface ComputerFilterRequest extends PagedRequest {
   ownerUserId?: string;
   brand?: string;
   search?: string;
+  reserveOnly?: boolean;
 }
 
 export interface ComputerDashboardResponse {
@@ -212,6 +236,8 @@ export interface TransferRequestListItem {
   computerLabel: string;
   fromUserName: string;
   toUserName: string;
+  /** Хүлээн авагчийн хэлтэс (дизайн: жагсаалтын мөрөнд) */
+  toUserDepartment?: string;
   status: TransferRequestStatus;
   reason: string;
   createdAt: string;

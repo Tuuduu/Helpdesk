@@ -19,18 +19,46 @@ public class TicketService : ITicketService
     private readonly ICurrentUserService _currentUser;
     private readonly AppDbContext _context;
 
+    private readonly INotificationService _notifications;
+    private readonly IRealtimeNotifier _realtime;
+
     public TicketService(
         ITicketRepository ticketRepository,
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUser,
-        AppDbContext context)
+        AppDbContext context,
+        INotificationService notifications,
+        IRealtimeNotifier realtime)
     {
         _ticketRepository = ticketRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _context = context;
+        _notifications = notifications;
+        _realtime = realtime;
+    }
+
+    /// <summary>Шинэ тикетийн талаар идэвхтэй Admin/SuperAdmin нарт мэдэгдэнэ</summary>
+    private async Task NotifyAdminsOfNewTicketAsync(Ticket ticket)
+    {
+        var adminIds = await _context.Users
+            .Where(u => u.IsActive
+                && (u.Role == UserRole.Admin || u.Role == UserRole.SuperAdmin)
+                && u.Id != _currentUser.UserId)
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        foreach (var adminId in adminIds)
+        {
+            await _notifications.CreateAsync(
+                recipientId: adminId,
+                title: "Шинэ тикет",
+                message: $"{ticket.TicketNumber} — {ticket.Title} ({ticket.FullName})",
+                type: "Ticket.Created",
+                relatedTicketId: ticket.Id);
+        }
     }
 
     public async Task<TicketResponse> CreateAsync(CreateTicketRequest request)
@@ -79,6 +107,10 @@ public class TicketService : ITicketService
         await _ticketRepository.AddAsync(ticket);
         await _unitOfWork.SaveChangesAsync();
 
+        // Мэдэгдэл + бодит цагийн шинэчлэлт (админд мэдэгдэл → дуут мэдэгдэл автомат)
+        await NotifyAdminsOfNewTicketAsync(ticket);
+        await _realtime.TicketsChangedAsync();
+
         return await GetByIdAsync(ticket.Id);
     }
 
@@ -124,6 +156,10 @@ public class TicketService : ITicketService
         ticket.History.Add(history);
         await _ticketRepository.AddAsync(ticket);
         await _unitOfWork.SaveChangesAsync();
+
+        // Мэдэгдэл + бодит цагийн шинэчлэлт (зочны тикет — админд мэдэгдэл → дуут мэдэгдэл)
+        await NotifyAdminsOfNewTicketAsync(ticket);
+        await _realtime.TicketsChangedAsync();
 
         var company = await _context.Companies.FindAsync(request.CompanyId);
 
@@ -206,6 +242,7 @@ public class TicketService : ITicketService
                 Id = t.Id,
                 TicketNumber = t.TicketNumber,
                 Title = t.Title,
+                Description = t.Description,
                 CompanyName = t.Company.Name,
                 FullName = t.FullName,
                 Status = t.Status.ToString(),
@@ -243,6 +280,7 @@ public class TicketService : ITicketService
                 Id = t.Id,
                 TicketNumber = t.TicketNumber,
                 Title = t.Title,
+                Description = t.Description,
                 CompanyName = t.Company.Name,
                 FullName = t.FullName,
                 Status = t.Status.ToString(),
@@ -266,6 +304,11 @@ public class TicketService : ITicketService
         var ticket = await _ticketRepository.GetWithDetailsAsync(id)
             ?? throw new NotFoundException("Тикет олдсонгүй");
 
+        // Admin (SuperAdmin биш) зөвхөн өөрт хуваарилагдсан тикетийн төлвийг өөрчилнө
+        // (frontend-ийн canChangeStatus нөхцөлтэй ижил — API-аар тойрч болохгүй)
+        if (_currentUser.Role == UserRole.Admin && ticket.AssignedToId != _currentUser.UserId)
+            throw new BadRequestException("Зөвхөн өөрт хуваарилагдсан тикетийн төлвийг өөрчлөх боломжтой");
+
         var oldStatus = ticket.Status;
         ticket.Status = request.NewStatus;
 
@@ -288,6 +331,29 @@ public class TicketService : ITicketService
 
         await _context.TicketHistories.AddAsync(history);
         await _unitOfWork.SaveChangesAsync();
+
+        // Мэдэгдэл: хүсэлт гаргагч + хариуцагч (үйлдэл хийснээс бусад нь)
+        var statusLabel = request.NewStatus switch
+        {
+            TicketStatus.Accepted => "Хүлээн авсан",
+            TicketStatus.InProgress => "Шийдвэрлэж байна",
+            TicketStatus.Closed => "Хаагдсан",
+            _ => request.NewStatus.ToString(),
+        };
+        var statusRecipients = new[] { ticket.RequestedById, ticket.AssignedToId }
+            .Where(uid => uid.HasValue && uid != _currentUser.UserId)
+            .Select(uid => uid!.Value)
+            .Distinct();
+        foreach (var uid in statusRecipients)
+        {
+            await _notifications.CreateAsync(
+                recipientId: uid,
+                title: "Тикетийн төлөв өөрчлөгдлөө",
+                message: $"{ticket.TicketNumber} — {ticket.Title}: {statusLabel}",
+                type: "Ticket.StatusChanged",
+                relatedTicketId: ticket.Id);
+        }
+        await _realtime.TicketsChangedAsync();
 
         return MapToResponse(ticket);
     }
@@ -333,6 +399,18 @@ public class TicketService : ITicketService
         await _context.TicketHistories.AddAsync(history);
         await _unitOfWork.SaveChangesAsync();
 
+        // Мэдэгдэл: хуваарилагдсан инженерт (өөрөө өөртөө авснаас бусад)
+        if (request.AssignToId != _currentUser.UserId)
+        {
+            await _notifications.CreateAsync(
+                recipientId: request.AssignToId,
+                title: "Танд тикет хуваарилагдлаа",
+                message: $"{ticket.TicketNumber} — {ticket.Title}",
+                type: "Ticket.Assigned",
+                relatedTicketId: ticket.Id);
+        }
+        await _realtime.TicketsChangedAsync();
+
         return MapToResponse(ticket);
     }
 
@@ -361,6 +439,7 @@ public class TicketService : ITicketService
             ComputerNumber = t.ComputerNumber,
             PhoneNumber = t.PhoneNumber,
             IsGuest = t.IsGuest,
+            RequestedById = t.RequestedById,
             Status = t.Status.ToString(),
             Priority = t.Priority.ToString(),
             AssignedToId = t.AssignedToId,

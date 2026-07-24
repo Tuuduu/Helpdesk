@@ -17,7 +17,7 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.26")
+                .HasAnnotation("ProductVersion", "8.0.29")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -228,6 +228,10 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<string>("AssetNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Brand")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -309,6 +313,10 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AssetNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<Guid>("ComputerId")
                         .HasColumnType("uuid");
@@ -656,9 +664,6 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -672,7 +677,7 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CompanyId", "Name")
+                    b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("departments", (string)null);
@@ -1126,6 +1131,15 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<bool>("CanAddComputers")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanViewReports")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanViewVendors")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
@@ -1153,6 +1167,9 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsGlobalApprover")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsReserveAccount")
                         .HasColumnType("boolean");
 
                     b.Property<string>("PasswordHash")
@@ -1487,17 +1504,6 @@ namespace BishreltHelpdesk.Infrastructure.Migrations
                     b.Navigation("Storekeeper");
 
                     b.Navigation("ToUser");
-                });
-
-            modelBuilder.Entity("BishreltHelpdesk.Domain.Entities.Department", b =>
-                {
-                    b.HasOne("BishreltHelpdesk.Domain.Entities.Company", "Company")
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("BishreltHelpdesk.Domain.Entities.Feedback", b =>

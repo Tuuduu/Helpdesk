@@ -32,14 +32,23 @@ public class SettingsController : ControllerBase
     public async Task<IActionResult> GetBranding()
     {
         var configs = await _context.AppConfigs
-            .Where(c => c.Key == "company_name" || c.Key == "company_subtitle" || c.Key == "logo_text")
+            .Where(c => c.Key == "company_name" || c.Key == "company_subtitle" || c.Key == "logo_text"
+                || c.Key == "contact_phone" || c.Key == "contact_email" || c.Key == "contact_address")
             .ToListAsync();
+
+        string? Cfg(string key) => configs.FirstOrDefault(c => c.Key == key)?.Value;
+
+        // Contact талбарт тохиргоо хоосон бол үндсэн компаниас нөхөж (эффектив утга) харуулна
+        var primary = await GetPrimaryOrgAsync();
 
         var result = new BrandingConfig
         {
-            CompanyName = configs.FirstOrDefault(c => c.Key == "company_name")?.Value ?? "BISHRELT",
-            CompanySubtitle = configs.FirstOrDefault(c => c.Key == "company_subtitle")?.Value ?? "GROUP",
-            LogoText = configs.FirstOrDefault(c => c.Key == "logo_text")?.Value ?? "BG",
+            CompanyName = Cfg("company_name") ?? "BISHRELT",
+            CompanySubtitle = Cfg("company_subtitle") ?? "GROUP",
+            LogoText = Cfg("logo_text") ?? "BG",
+            ContactPhone = FirstNonEmpty(Cfg("contact_phone"), primary?.Phone),
+            ContactEmail = FirstNonEmpty(Cfg("contact_email"), primary?.Email),
+            ContactAddress = FirstNonEmpty(Cfg("contact_address"), primary?.Address),
         };
 
         return Ok(ApiResponse<BrandingConfig>.Ok(result));
@@ -52,10 +61,25 @@ public class SettingsController : ControllerBase
         await SetConfig("company_name", request.CompanyName.Trim().ToUpper());
         await SetConfig("company_subtitle", request.CompanySubtitle.Trim().ToUpper());
         await SetConfig("logo_text", request.LogoText.Trim().ToUpper());
+        // Холбоо барих мэдээлэл — том үсэг болгохгүй, шууд хадгална
+        await SetConfig("contact_phone", (request.ContactPhone ?? "").Trim());
+        await SetConfig("contact_email", (request.ContactEmail ?? "").Trim());
+        await SetConfig("contact_address", (request.ContactAddress ?? "").Trim());
         await _unitOfWork.SaveChangesAsync();
 
         return Ok(ApiResponse<object>.Ok(null, "Амжилттай хадгалагдлаа"));
     }
+
+    private static string? FirstNonEmpty(string? a, string? b) =>
+        !string.IsNullOrWhiteSpace(a) ? a : (!string.IsNullOrWhiteSpace(b) ? b : null);
+
+    /// <summary>Footer-т ашиглах үндсэн байгууллага (холбоо тохируулсныг эсвэл эртнийхийг)</summary>
+    private async Task<Domain.Entities.Company?> GetPrimaryOrgAsync() =>
+        await _context.Companies
+            .Where(c => c.IsActive)
+            .OrderByDescending(c => c.Phone != null || c.Email != null || c.Address != null)
+            .ThenBy(c => c.CreatedAt)
+            .FirstOrDefaultAsync();
 
     private async Task SetConfig(string key, string value)
     {

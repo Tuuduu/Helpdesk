@@ -79,6 +79,31 @@ public class PublicController : ControllerBase
             })
             .ToListAsync();
 
-        return Ok(ApiResponse<object>.Ok(new { engineers, vendors }));
+        // Footer-т харуулах байгууллагын холбоо барих мэдээлэл:
+        // Тохиргоо (Settings → Брэнд) дахь утгыг эрхэмлэж, хоосон бол үндсэн
+        // компаниас нөхнө (login хуудсанд анонимоор уншина).
+        var cfg = await _context.AppConfigs
+            .Where(c => c.Key == "contact_phone" || c.Key == "contact_email" || c.Key == "contact_address")
+            .ToListAsync();
+        string? Cfg(string key) => cfg.FirstOrDefault(c => c.Key == key)?.Value;
+        string? Merge(string? a, string? b) =>
+            !string.IsNullOrWhiteSpace(a) ? a : (!string.IsNullOrWhiteSpace(b) ? b : null);
+
+        var primary = await _context.Companies
+            .Where(c => c.IsActive)
+            .OrderByDescending(c => c.Phone != null || c.Email != null || c.Address != null)
+            .ThenBy(c => c.CreatedAt)
+            .Select(c => new { c.Name, c.Phone, c.Email, c.Address })
+            .FirstOrDefaultAsync();
+
+        var org = new
+        {
+            name = primary != null ? primary.Name : null,
+            phone = Merge(Cfg("contact_phone"), primary?.Phone),
+            email = Merge(Cfg("contact_email"), primary?.Email),
+            address = Merge(Cfg("contact_address"), primary?.Address),
+        };
+
+        return Ok(ApiResponse<object>.Ok(new { engineers, vendors, org }));
     }
 }

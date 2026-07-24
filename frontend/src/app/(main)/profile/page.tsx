@@ -5,7 +5,6 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { USER_ROLE_LABELS } from "@/lib/constants";
 import { getInitials } from "@/lib/utils";
-import { PageHeader } from "@/components/layout/PageHeader";
 import {
   GlassPanel,
   Button,
@@ -20,7 +19,6 @@ import toast from "react-hot-toast";
 interface DepartmentOption {
   id: string;
   name: string;
-  companyId: string;
 }
 
 export default function ProfilePage() {
@@ -39,13 +37,10 @@ export default function ProfilePage() {
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
 
   useEffect(() => {
-    if (!user?.companyId) return;
-    api
-      .get<DepartmentOption[]>("/departments", { companyId: user.companyId })
-      .then((res) => {
-        if (res.success && res.data) setDepartments(res.data);
-      });
-  }, [user?.companyId]);
+    api.get<DepartmentOption[]>("/departments").then((res) => {
+      if (res.success && res.data) setDepartments(res.data);
+    });
+  }, []);
 
   // Password change
   const [passwordForm, setPasswordForm] = useState({
@@ -109,29 +104,31 @@ export default function ProfilePage() {
   if (!user) return null;
 
   return (
-    <>
-      <PageHeader
-        title="Профайл"
-        description="Хувийн мэдээлэл удирдах"
-      />
-
+    <div className="animate-float-up">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: profile card */}
         <GlassPanel>
           <div className="flex flex-col items-center text-center">
-            <div className="w-20 h-20 rounded-full bg-primary-50 text-primary flex items-center justify-center text-2xl font-bold mb-3">
+            <div
+              className="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold mb-3 border border-[var(--hair)]"
+              style={{
+                background:
+                  "color-mix(in srgb, var(--primary) 12%, transparent)",
+                color: "var(--primary2)",
+              }}
+            >
               {getInitials(user.fullName)}
             </div>
-            <h3 className="text-lg font-semibold text-gray-900">
+            <h3 className="text-lg font-semibold text-[var(--text)]">
               {user.fullName}
             </h3>
-            <p className="text-sm text-gray-500">{user.position || "—"}</p>
+            <p className="text-sm text-[var(--text2)]">{user.position || "—"}</p>
             <Badge variant="info" className="mt-2">
               {USER_ROLE_LABELS[user.role]}
             </Badge>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-gray-100 space-y-3 text-sm">
+          <div className="mt-6 pt-4 border-t border-[var(--hair)] space-y-3 text-sm">
             <ProfileRow label="Имэйл" value={user.email} />
             <ProfileRow label="Компани" value={user.companyName} />
             <ProfileRow label="Хэлтэс" value={user.departmentName} />
@@ -166,7 +163,7 @@ export default function ProfilePage() {
           {/* Edit profile form */}
           {editing && (
             <GlassPanel>
-              <h3 className="text-sm font-semibold text-gray-900 mb-4">
+              <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
                 Мэдээлэл засах
               </h3>
               <div className="space-y-4">
@@ -230,7 +227,7 @@ export default function ProfilePage() {
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-3 mt-6 pt-4 border-t border-gray-100">
+              <div className="flex items-center gap-3 mt-6 pt-4 border-t border-[var(--hair)]">
                 <Button loading={profileLoading} onClick={handleProfileSave}>
                   Хадгалах
                 </Button>
@@ -243,7 +240,7 @@ export default function ProfilePage() {
 
           {/* Password change */}
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Нууц үг солих
             </h3>
             <div className="space-y-4">
@@ -295,7 +292,7 @@ export default function ProfilePage() {
                 />
               </div>
             </div>
-            <div className="mt-6 pt-4 border-t border-gray-100">
+            <div className="mt-6 pt-4 border-t border-[var(--hair)]">
               <Button
                 loading={passwordLoading}
                 onClick={handlePasswordChange}
@@ -311,7 +308,7 @@ export default function ProfilePage() {
           </GlassPanel>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -324,8 +321,8 @@ function ProfileRow({
 }) {
   return (
     <div className="flex justify-between">
-      <span className="text-gray-500">{label}</span>
-      <span className="text-gray-800 font-medium">{value || "—"}</span>
+      <span className="text-[var(--text3)]">{label}</span>
+      <span className="text-[var(--text)] font-medium">{value || "—"}</span>
     </div>
   );
 }

@@ -25,6 +25,8 @@ public class TransferRequestListItem
     public string ComputerLabel { get; set; } = string.Empty;
     public string FromUserName { get; set; } = string.Empty;
     public string ToUserName { get; set; } = string.Empty;
+    /// <summary>Хүлээн авагчийн хэлтэс (дизайн: жагсаалтын мөрөнд харагдана)</summary>
+    public string? ToUserDepartment { get; set; }
     public string Status { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
@@ -73,6 +75,23 @@ public class TransferHistoryItem
     public string? FromUserName { get; set; }
     public string ToUserName { get; set; } = string.Empty;
     public string ApprovedByStorekeeperName { get; set; } = string.Empty;
+    public DateTime TransferredAt { get; set; }
+    public string? Note { get; set; }
+}
+
+/// <summary>Нөөц дансны хөдөлгөөний түүхийн мөр (орсон/гарсан)</summary>
+public class ReserveHistoryItem
+{
+    public Guid Id { get; set; }
+    public Guid ComputerId { get; set; }
+    public string AssetCode { get; set; } = string.Empty;
+    public string ComputerLabel { get; set; } = string.Empty;
+    /// <summary>"In" — нөөцөд орсон, "Out" — нөөцөөс гарсан</summary>
+    public string Direction { get; set; } = string.Empty;
+    public string? FromUserName { get; set; }
+    public string ToUserName { get; set; } = string.Empty;
+    /// <summary>Шилжүүлгийн шалтгаан (хүсэлтээс)</summary>
+    public string? Reason { get; set; }
     public DateTime TransferredAt { get; set; }
     public string? Note { get; set; }
 }

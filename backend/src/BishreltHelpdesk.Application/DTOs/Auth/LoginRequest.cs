@@ -29,6 +29,10 @@ public class UserInfo
     public string? ComputerNumber { get; set; }
     public string? AvatarUrl { get; set; }
     public bool IsGlobalApprover { get; set; }
+    // Хэрэглэгч бүрээр олгогдох эрхүүд (UI гатед хэрэглэнэ; SuperAdmin үргэлж бүрэн эрхтэй)
+    public bool CanAddComputers { get; set; }
+    public bool CanViewReports { get; set; }
+    public bool CanViewVendors { get; set; }
 }
 
 public class RefreshTokenRequest

@@ -45,11 +45,12 @@ export function Table<T>({
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-100">
+              <tr style={{ borderBottom: "1px solid var(--hair)" }}>
                 {columns.map((col) => (
                   <th
                     key={col.key}
-                    className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                    className="px-[18px] py-3 text-left text-[10.5px] font-bold uppercase tracking-[0.3px]"
+                    style={{ color: "var(--text3)" }}
                   >
                     {col.header}
                   </th>
@@ -58,9 +59,9 @@ export function Table<T>({
             </thead>
             <tbody>
               {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-gray-50">
+                <tr key={i} style={{ borderBottom: "1px solid var(--hair2)" }}>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-3">
+                    <td key={col.key} className="px-[18px] py-3">
                       <Skeleton className="h-4 w-3/4" />
                     </td>
                   ))}
@@ -86,16 +87,16 @@ export function Table<T>({
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-100">
+            <tr style={{ borderBottom: "1px solid var(--hair)" }}>
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={cn(
-                    "px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider",
+                    "px-[18px] py-3 text-[10.5px] font-bold uppercase tracking-[0.3px] text-[var(--text3)]",
                     col.align === "center" && "text-center",
                     col.align === "right" && "text-right",
                     col.align !== "center" && col.align !== "right" && "text-left",
-                    col.sortable && "cursor-pointer select-none hover:text-gray-700",
+                    col.sortable && "cursor-pointer select-none hover:text-[var(--text)]",
                     col.width
                   )}
                   onClick={() => col.sortable && onSort?.(col.key)}
@@ -124,16 +125,16 @@ export function Table<T>({
                 key={rowKey ? rowKey(row) : index}
                 onClick={() => onRowClick?.(row)}
                 className={cn(
-                  "border-b border-gray-50 transition-colors",
-                  onRowClick &&
-                    "cursor-pointer hover:bg-white/40"
+                  "transition-colors",
+                  onRowClick && "cursor-pointer hover:bg-[var(--surface2)]"
                 )}
+                style={{ borderBottom: "1px solid var(--hair2)" }}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     className={cn(
-                      "px-4 py-3 text-sm text-gray-700",
+                      "px-[18px] py-[13px] text-[13px] text-[var(--text2)]",
                       col.align === "center" && "text-center",
                       col.align === "right" && "text-right"
                     )}

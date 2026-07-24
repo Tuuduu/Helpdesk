@@ -17,6 +17,10 @@ export interface UserResponse {
   isActive: boolean;
   isGlobalApprover: boolean;
   showOnLoginPage: boolean;
+  isReserveAccount: boolean;
+  canAddComputers: boolean;
+  canViewReports: boolean;
+  canViewVendors: boolean;
   createdAt: string;
 }
 
@@ -31,6 +35,7 @@ export interface CreateUserRequest {
   computerNumber?: string;
   role: UserRole;
   isGlobalApprover?: boolean;
+  isReserveAccount?: boolean;
 }
 
 export interface UpdateUserRequest {
@@ -44,6 +49,10 @@ export interface UpdateUserRequest {
   isActive?: boolean;
   isGlobalApprover?: boolean;
   showOnLoginPage?: boolean;
+  isReserveAccount?: boolean;
+  canAddComputers?: boolean;
+  canViewReports?: boolean;
+  canViewVendors?: boolean;
 }
 
 export interface UserFilterRequest extends PagedRequest {

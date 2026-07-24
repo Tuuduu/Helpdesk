@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Phone, Mail, Headphones, Building2, User } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Phone, Mail, Headphones, Building2, User, MapPin } from "lucide-react";
 import { api } from "@/lib/api";
 import { getInitials } from "@/lib/utils";
 
@@ -24,9 +24,17 @@ interface VendorInfo {
   description?: string;
 }
 
+interface OrgInfo {
+  name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}
+
 interface ContactsResponse {
   engineers: EngineerInfo[];
   vendors: VendorInfo[];
+  org?: OrgInfo | null;
 }
 
 export function LoginContacts() {
@@ -42,54 +50,104 @@ export function LoginContacts() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return null;
-  if (!data || (data.engineers.length === 0 && data.vendors.length === 0)) {
-    return null;
-  }
+  if (loading || !data) return null;
+
+  const { engineers, vendors, org } = data;
+  const footer = [
+    org?.phone && { label: "Утас", value: org.phone, icon: Phone },
+    org?.email && { label: "И-мэйл", value: org.email, icon: Mail },
+    org?.address && { label: "Байршил", value: org.address, icon: MapPin },
+  ].filter(Boolean) as { label: string; value: string; icon: typeof Phone }[];
+
+  const hasAny = engineers.length > 0 || vendors.length > 0 || footer.length > 0;
+  if (!hasAny) return null;
 
   return (
-    <div className="mt-10 space-y-8 animate-fade-in">
-      {/* Engineers section */}
-      {data.engineers.length > 0 && (
+    <>
+      {engineers.length > 0 && (
         <section>
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Headphones className="w-5 h-5 text-white/80" />
-            <h2 className="text-sm sm:text-base font-semibold text-white tracking-wide">
-              МТ-ийн дуудлагын инженерүүд
-            </h2>
-          </div>
+          <SectionHeader icon={<Headphones className="w-[17px] h-[17px]" strokeWidth={1.9} style={{ color: "rgba(255,255,255,.7)" }} />} title="МТ-ийн дуудлагын инженерүүд" count={engineers.length} />
           <MarqueeRow
-            speed={Math.max(40, 90 - data.engineers.length * 4)}
-            items={data.engineers.map((e) => (
-              <EngineerCard key={e.id} engineer={e} />
-            ))}
+            speed={Math.max(40, 90 - engineers.length * 4)}
+            items={engineers.map((e) => (<EngineerCard key={e.id} engineer={e} />))}
           />
         </section>
       )}
 
-      {/* Vendors section */}
-      {data.vendors.length > 0 && (
+      {vendors.length > 0 && (
         <section>
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Building2 className="w-5 h-5 text-white/80" />
-            <h2 className="text-sm sm:text-base font-semibold text-white tracking-wide">
-              Харилцагч компаниудын лавлах
-            </h2>
-          </div>
+          <SectionHeader icon={<Building2 className="w-[17px] h-[17px]" strokeWidth={1.9} style={{ color: "rgba(255,255,255,.7)" }} />} title="Харилцагч компаниудын лавлах" count={vendors.length} />
           <MarqueeRow
-            speed={Math.max(35, 75 - data.vendors.length * 3)}
+            speed={Math.max(35, 75 - vendors.length * 3)}
             reverse
-            items={data.vendors.map((v) => (
-              <VendorCard key={v.id} vendor={v} />
-            ))}
+            items={vendors.map((v) => (<VendorCard key={v.id} vendor={v} />))}
           />
         </section>
       )}
+
+      {footer.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: "14px 30px",
+            paddingTop: "8px",
+            borderTop: "1px solid rgba(255,255,255,.1)",
+          }}
+        >
+          {footer.map(({ label, value, icon: Icon }) => (
+            <div key={label} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "9px",
+                  background: "rgba(255,255,255,.09)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon className="w-[15px] h-[15px]" strokeWidth={1.9} style={{ color: "rgba(255,255,255,.85)" }} />
+              </div>
+              <div style={{ lineHeight: 1.25 }}>
+                <div style={{ fontSize: "9.5px", color: "rgba(255,255,255,.45)", fontWeight: 700, textTransform: "uppercase", letterSpacing: ".5px" }}>
+                  {label}
+                </div>
+                <div style={{ fontSize: "13px", color: "#fff", fontWeight: 600 }}>{value}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SectionHeader({ icon, title, count }: { icon: ReactNode; title: string; count: number }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "9px", marginBottom: "13px" }}>
+      {icon}
+      <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "rgba(255,255,255,.92)", letterSpacing: ".2px" }}>
+        {title}
+      </h3>
+      <span style={{ fontSize: "11px", fontWeight: 700, color: "#fff", background: "rgba(255,255,255,.14)", padding: "2px 9px", borderRadius: "999px" }}>
+        {count}
+      </span>
+      <span style={{ marginLeft: "auto", fontSize: "10.5px", fontWeight: 600, color: "rgba(255,255,255,.38)" }}>
+        Заагч тавьбал түр зогсоно
+      </span>
     </div>
   );
 }
 
-// ── Marquee row (infinite horizontal scroll, hover-pause, draggable) ──
+// ── Marquee row ──
+// Картууд контейнерээс хальж байж л урсана (цөөн байвал голлон зогсоно).
+// Хангалттай их үед: тасралтгүй гүйлт + hover зогсоох + чирэх боломж.
+
+const MARQUEE_GAP = 13;
 
 function MarqueeRow({
   items,
@@ -97,28 +155,39 @@ function MarqueeRow({
   reverse = false,
 }: {
   items: React.ReactNode[];
-  /** Pixels per second */
   speed?: number;
   reverse?: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const firstSetRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(0);
-  const halfWidthRef = useRef(0);
+  const wrapWidthRef = useRef(0);
   const isHoveringRef = useRef(false);
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, offset: 0 });
   const movedRef = useRef(0);
+  const [animate, setAnimate] = useState(false);
 
-  // Measure half-width (one copy of items) for seamless wrap-around.
+  // Хэмжилт: нэг хувь контейнерээс хальж байвал л урсгана
   useEffect(() => {
-    if (!trackRef.current) return;
     const measure = () => {
-      if (!trackRef.current) return;
-      halfWidthRef.current = trackRef.current.scrollWidth / 2;
+      const c = containerRef.current;
+      const first = firstSetRef.current;
+      if (!c || !first) return;
+      const single = first.scrollWidth;
+      wrapWidthRef.current = single + MARQUEE_GAP;
+      const need = single > c.clientWidth + 4;
+      setAnimate(need);
+      if (!need && trackRef.current) {
+        offsetRef.current = 0;
+        trackRef.current.style.transform = "";
+      }
     };
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(trackRef.current);
+    if (containerRef.current) ro.observe(containerRef.current);
+    if (firstSetRef.current) ro.observe(firstSetRef.current);
     window.addEventListener("resize", measure);
     return () => {
       ro.disconnect();
@@ -126,57 +195,47 @@ function MarqueeRow({
     };
   }, [items.length]);
 
-  // Animation loop
+  // Гүйлтийн давталт (зөвхөн хальсан үед)
   useEffect(() => {
+    if (!animate) return;
     let raf = 0;
     let last = performance.now();
-
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
-
-      const w = halfWidthRef.current;
-      if (
-        w > 0 &&
-        !isHoveringRef.current &&
-        !isDraggingRef.current &&
-        trackRef.current
-      ) {
+      const w = wrapWidthRef.current;
+      if (w > 0 && !isHoveringRef.current && !isDraggingRef.current && trackRef.current) {
         const direction = reverse ? 1 : -1;
-        offsetRef.current += direction * speed * dt;
-        offsetRef.current = wrap(offsetRef.current, w);
+        offsetRef.current = wrap(offsetRef.current + direction * speed * dt, w);
         trackRef.current.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [reverse, speed]);
+  }, [animate, reverse, speed]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!animate) return;
     isDraggingRef.current = true;
     movedRef.current = 0;
     dragStartRef.current = { x: e.clientX, offset: offsetRef.current };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
-
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingRef.current || !trackRef.current) return;
     const dx = e.clientX - dragStartRef.current.x;
     movedRef.current = Math.max(movedRef.current, Math.abs(dx));
-    const w = halfWidthRef.current;
+    const w = wrapWidthRef.current;
     offsetRef.current = w > 0 ? wrap(dragStartRef.current.offset + dx, w) : dragStartRef.current.offset + dx;
     trackRef.current.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
   };
-
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     isDraggingRef.current = false;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
-
-  // If user dragged more than 4px, swallow click on inner links.
   const onClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
     if (movedRef.current > 4) {
       e.preventDefault();
@@ -187,7 +246,9 @@ function MarqueeRow({
 
   return (
     <div
-      className="relative overflow-hidden marquee-mask select-none cursor-grab active:cursor-grabbing"
+      ref={containerRef}
+      className={`relative overflow-hidden select-none ${animate ? "marquee-mask cursor-grab active:cursor-grabbing" : ""}`}
+      style={{ padding: "4px 0 10px" }}
       onMouseEnter={() => (isHoveringRef.current = true)}
       onMouseLeave={() => (isHoveringRef.current = false)}
       onPointerDown={onPointerDown}
@@ -198,113 +259,128 @@ function MarqueeRow({
     >
       <div
         ref={trackRef}
-        className="flex gap-4 w-max"
-        style={{ willChange: "transform" }}
+        className="flex"
+        style={{
+          gap: `${MARQUEE_GAP}px`,
+          willChange: "transform",
+          width: animate ? "max-content" : "100%",
+          justifyContent: animate ? "flex-start" : "center",
+        }}
       >
-        {/* Duplicate the list for seamless looping */}
-        {[...items, ...items].map((item, i) => (
-          <div key={i} className="shrink-0 pointer-events-auto">
-            {item}
+        <div ref={firstSetRef} className="flex shrink-0" style={{ gap: `${MARQUEE_GAP}px` }}>
+          {items.map((item, i) => (
+            <div key={i} className="shrink-0 pointer-events-auto">{item}</div>
+          ))}
+        </div>
+        {animate && (
+          <div className="flex shrink-0" style={{ gap: `${MARQUEE_GAP}px` }} aria-hidden>
+            {items.map((item, i) => (
+              <div key={i} className="shrink-0 pointer-events-auto">{item}</div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     </div>
   );
 }
 
-function wrap(value: number, halfWidth: number): number {
-  // Keep offset within (-halfWidth, 0] so the duplicated track loops seamlessly.
-  while (value <= -halfWidth) value += halfWidth;
-  while (value > 0) value -= halfWidth;
+function wrap(value: number, span: number): number {
+  while (value <= -span) value += span;
+  while (value > 0) value -= span;
   return value;
 }
 
-// ── Cards ──────────────────────────────────────────────────────────
+// ── Cards (white var(--card) on dark hero) ──────────────────────────
+
+const cardStyle: React.CSSProperties = {
+  padding: "16px 18px",
+  borderRadius: "18px",
+  background: "var(--card)",
+  border: "1px solid var(--hair)",
+  color: "var(--text)",
+  boxShadow: "0 18px 40px -24px rgba(0,0,0,.5)",
+  transition: "transform .2s",
+};
+
+function lift(up: boolean) {
+  return (e: React.MouseEvent<HTMLDivElement>) => {
+    e.currentTarget.style.transform = up ? "translateY(-3px)" : "none";
+  };
+}
 
 function EngineerCard({ engineer: e }: { engineer: EngineerInfo }) {
   return (
-    <div className="w-72 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-4 transition-colors">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center text-sm font-bold ring-2 ring-white/10 shrink-0">
+    <div style={{ ...cardStyle, width: "262px" }} onMouseEnter={lift(true)} onMouseLeave={lift(false)}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "13px" }}>
+        <div
+          style={{
+            width: "44px",
+            height: "44px",
+            borderRadius: "50%",
+            flexShrink: 0,
+            background: "linear-gradient(135deg,var(--violet),var(--primary2))",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#fff",
+            fontWeight: 700,
+            fontSize: "14px",
+          }}
+        >
           {getInitials(e.fullName)}
         </div>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-white truncate">
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: "13.5px", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {e.fullName}
-          </p>
+          </div>
           {e.position && (
-            <p className="text-xs text-white/60 truncate">{e.position}</p>
+            <div style={{ fontSize: "11px", color: "var(--text3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {e.position}
+            </div>
           )}
         </div>
       </div>
-      <div className="space-y-1.5">
-        {e.phone && (
-          <a
-            href={`tel:${e.phone}`}
-            className="flex items-center gap-2 text-xs text-white/85 hover:text-white"
-          >
-            <Phone className="w-3.5 h-3.5 text-white/50" />
-            <span className="font-mono">{e.phone}</span>
-          </a>
-        )}
-        {e.email && (
-          <a
-            href={`mailto:${e.email}`}
-            className="flex items-center gap-2 text-xs text-white/85 hover:text-white truncate"
-          >
-            <Mail className="w-3.5 h-3.5 text-white/50 shrink-0" />
-            <span className="truncate">{e.email}</span>
-          </a>
-        )}
-      </div>
+      {e.phone && (
+        <a href={`tel:${e.phone}`} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--text2)", marginBottom: "6px" }}>
+          <Phone className="w-[13px] h-[13px] shrink-0" strokeWidth={2} style={{ color: "var(--text3)" }} />
+          <span style={{ fontFamily: "ui-monospace,monospace" }}>{e.phone}</span>
+        </a>
+      )}
+      {e.email && (
+        <a href={`mailto:${e.email}`} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "var(--text2)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <Mail className="w-[13px] h-[13px] shrink-0" strokeWidth={2} style={{ color: "var(--text3)" }} />
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{e.email}</span>
+        </a>
+      )}
     </div>
   );
 }
 
 function VendorCard({ vendor: v }: { vendor: VendorInfo }) {
   return (
-    <div className="w-80 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-4 transition-colors">
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] uppercase tracking-wider text-white/50 mb-0.5">
-            {v.vendorTypeName}
-          </p>
-          <p className="text-sm font-semibold text-white truncate">
-            {v.companyName}
-          </p>
+    <div style={{ ...cardStyle, width: "280px" }} onMouseEnter={lift(true)} onMouseLeave={lift(false)}>
+      <div style={{ fontSize: "10px", fontWeight: 700, letterSpacing: ".6px", color: "var(--text3)", textTransform: "uppercase", marginBottom: "5px" }}>
+        {v.vendorTypeName}
+      </div>
+      <div style={{ fontSize: "14.5px", fontWeight: 700, marginBottom: "11px" }}>{v.companyName}</div>
+      {v.accountManager && (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--text2)", marginBottom: "6px" }}>
+          <User className="w-[13px] h-[13px] shrink-0" strokeWidth={2} style={{ color: "var(--text3)" }} />
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.accountManager}</span>
         </div>
-      </div>
-      <div className="space-y-1.5">
-        {v.accountManager && (
-          <div className="flex items-center gap-2 text-xs text-white/85">
-            <User className="w-3.5 h-3.5 text-white/50" />
-            <span className="truncate">{v.accountManager}</span>
-          </div>
-        )}
-        {v.phone && (
-          <a
-            href={`tel:${v.phone}`}
-            className="flex items-center gap-2 text-xs text-white/85 hover:text-white"
-          >
-            <Phone className="w-3.5 h-3.5 text-white/50" />
-            <span className="font-mono">{v.phone}</span>
-          </a>
-        )}
-        {v.email && (
-          <a
-            href={`mailto:${v.email}`}
-            className="flex items-center gap-2 text-xs text-white/85 hover:text-white truncate"
-          >
-            <Mail className="w-3.5 h-3.5 text-white/50 shrink-0" />
-            <span className="truncate">{v.email}</span>
-          </a>
-        )}
-        {v.description && (
-          <p className="text-[11px] text-white/60 mt-2 pt-2 border-t border-white/10 line-clamp-2">
-            {v.description}
-          </p>
-        )}
-      </div>
+      )}
+      {v.phone && (
+        <a
+          href={`tel:${v.phone}`}
+          style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--text2)", paddingBottom: v.description ? "11px" : 0, borderBottom: v.description ? "1px solid var(--hair2)" : "none" }}
+        >
+          <Phone className="w-[13px] h-[13px] shrink-0" strokeWidth={2} style={{ color: "var(--text3)" }} />
+          <span style={{ fontFamily: "ui-monospace,monospace" }}>{v.phone}</span>
+        </a>
+      )}
+      {v.description && (
+        <div style={{ fontSize: "11.5px", color: "var(--text3)", marginTop: "10px", lineHeight: 1.5 }}>{v.description}</div>
+      )}
     </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   Check,
   X,
   ArrowRight,
-  Calendar,
   CheckCircle2,
   Clock,
   User as UserIcon,
@@ -18,7 +17,6 @@ import toast from "react-hot-toast";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatDateTime } from "@/lib/utils";
-import { PageHeader } from "@/components/layout/PageHeader";
 import {
   GlassPanel,
   Button,
@@ -29,7 +27,6 @@ import {
 import {
   PROCESS_TYPE_LABELS,
   PROCESS_STATUS_LABELS,
-  PROCESS_STATUS_COLORS,
   type ProcessRequestResponse,
   type ProcessRequestStatus,
 } from "@/types/computerProcess";
@@ -39,6 +36,24 @@ function endpointFor(type: string, suffix = "") {
   const base = type === "Repair" ? "computer-repairs" : "computer-retirements";
   return `/${base}${suffix}`;
 }
+
+const STATUS_BADGE_VARIANTS: Record<
+  ProcessRequestStatus,
+  "warning" | "success" | "danger" | "neutral"
+> = {
+  PendingApproval: "warning",
+  Completed: "success",
+  Rejected: "danger",
+  Cancelled: "neutral",
+};
+
+const NODE_BG = {
+  done: "linear-gradient(135deg, var(--ok), color-mix(in srgb, var(--ok) 70%, #000))",
+  current:
+    "linear-gradient(135deg, var(--warn), color-mix(in srgb, var(--warn) 70%, #000))",
+  pending:
+    "linear-gradient(135deg, var(--mut), color-mix(in srgb, var(--mut) 60%, #000))",
+};
 
 export default function ProcessDetailPage() {
   const router = useRouter();
@@ -111,35 +126,55 @@ export default function ProcessDetailPage() {
     currentStep.approverUserIds.includes(user.id);
 
   const TypeIcon = data.type === "Repair" ? Wrench : Archive;
+  const typeColor = data.type === "Repair" ? "var(--blue)" : "var(--violet)";
 
   return (
-    <>
-      <PageHeader
-        title={`${PROCESS_TYPE_LABELS[data.type]}: ${data.assetCode}`}
-        description={data.computerLabel}
-        actions={
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => router.push("/processes")}
-          >
-            Буцах
-          </Button>
-        }
-      />
+    <div className="animate-float-up">
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<ArrowLeft className="w-[15px] h-[15px]" />}
+        onClick={() => router.push("/processes")}
+        className="mb-4 !rounded-[11px]"
+      >
+        Буцах
+      </Button>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <GlassPanel className="lg:col-span-2">
-          <div className="flex items-start justify-between mb-5">
-            <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <TypeIcon className="w-4 h-4 text-primary" />
-              Хүсэлтийн дэлгэрэнгүй
-            </h3>
-            <Badge variant="custom" className={PROCESS_STATUS_COLORS[status]}>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-start">
+        <GlassPanel padding="none" className="p-[22px] rounded-[20px]">
+          <div className="flex items-start justify-between gap-3 mb-[22px]">
+            <div className="flex items-center gap-3">
+              <div
+                className="w-[46px] h-[46px] rounded-[13px] flex items-center justify-center shrink-0"
+                style={{
+                  background: `color-mix(in srgb, ${typeColor} 14%, transparent)`,
+                  color: typeColor,
+                }}
+              >
+                <TypeIcon className="w-[22px] h-[22px]" strokeWidth={1.85} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.4px] text-[var(--text)]">
+                    {data.computerLabel}
+                  </h2>
+                  <Badge variant="info" size="sm">
+                    {PROCESS_TYPE_LABELS[data.type]}
+                  </Badge>
+                </div>
+                <div className="font-mono text-[12.5px] font-semibold text-[var(--primary2)] mt-[3px]">
+                  {data.assetCode}
+                </div>
+              </div>
+            </div>
+            <Badge variant={STATUS_BADGE_VARIANTS[status]}>
               {PROCESS_STATUS_LABELS[status]}
             </Badge>
           </div>
 
+          <div className="text-[11px] font-bold uppercase tracking-[0.5px] text-[var(--text3)] mb-3.5">
+            Батлах урсгал
+          </div>
           <WorkflowProgressView
             steps={data.workflowSteps}
             requestedByName={data.requestedByName}
@@ -147,58 +182,90 @@ export default function ProcessDetailPage() {
             status={status}
           />
 
-          <div className="space-y-3 text-sm mt-5">
-            <Field label="Тайлбар">
-              <p className="text-gray-700 whitespace-pre-wrap">
-                {data.description}
-              </p>
-            </Field>
-            <Field label="Хүсэлт гаргасан">
-              <div className="flex items-center gap-2 text-gray-700">
-                <UserIcon className="w-3.5 h-3.5" />
+          <div className="text-[11px] text-[var(--text3)] mb-[5px]">
+            Тайлбар
+          </div>
+          <p className="m-0 mb-[18px] text-[13.5px] leading-relaxed text-[var(--text2)] whitespace-pre-wrap px-[15px] py-[13px] bg-[var(--surface2)] border border-[var(--hair)] rounded-[13px]">
+            {data.description}
+          </p>
+
+          <div className="flex flex-wrap gap-6">
+            <div>
+              <div className="text-[11px] text-[var(--text3)] mb-[2px]">
+                Хүсэлт гаргасан
+              </div>
+              <div className="text-[13px] font-semibold text-[var(--text)]">
                 {data.requestedByName}
-                <span className="text-gray-400">·</span>
-                <Calendar className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-[var(--text3)] mb-[2px]">
+                Огноо
+              </div>
+              <div className="text-[13px] font-semibold text-[var(--text)]">
                 {formatDateTime(data.createdAt)}
               </div>
-            </Field>
-
+            </div>
             {data.completedAt && (
-              <Field label="Дууссан">
-                <div className="text-gray-700">
+              <div>
+                <div className="text-[11px] text-[var(--text3)] mb-[2px]">
+                  Дууссан
+                </div>
+                <div className="text-[13px] font-semibold text-[var(--text)]">
                   {formatDateTime(data.completedAt)}
                 </div>
                 {data.completionNote && (
-                  <p className="text-xs text-gray-500 mt-1 italic">
+                  <p className="m-0 mt-1 text-[11px] text-[var(--text3)] italic">
                     {data.completionNote}
                   </p>
                 )}
-              </Field>
+              </div>
             )}
           </div>
         </GlassPanel>
 
-        <GlassPanel>
-          <h3 className="text-sm font-semibold text-gray-900 mb-3">Үйлдэл</h3>
+        <GlassPanel
+          padding="none"
+          className="p-[22px] rounded-[20px] lg:sticky lg:top-20"
+        >
+          <h3 className="m-0 mb-4 text-[14.5px] font-bold text-[var(--text)]">
+            Үйлдэл
+          </h3>
 
           {!canApproveStep ? (
-            <p className="text-xs text-gray-500 italic">
-              Танд энэ хүсэлт дээр одоогоор үйлдэл хийх эрх алга.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              <p className="text-xs text-gray-600">
-                Та <b>{currentStep?.name}</b> алхмыг батлах эсвэл татгалзах
-                боломжтой
-              </p>
-              <Textarea
-                label="Тэмдэглэл (заавал биш)"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={3}
+            <div className="px-3.5 py-[18px] text-center rounded-[14px] bg-[var(--surface2)] border border-[var(--hair)]">
+              <CheckCircle2
+                className="w-7 h-7 text-[var(--text3)] mx-auto mb-2"
+                strokeWidth={1.8}
               />
+              <div className="text-[12.5px] text-[var(--text2)] leading-normal">
+                Танд энэ хүсэлт дээр одоогоор үйлдэл хийх эрх алга.
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p className="m-0 mb-3.5 text-[12.5px] text-[var(--text2)] leading-normal">
+                Та{" "}
+                <b className="text-[var(--text)]">{currentStep?.name}</b>{" "}
+                алхмыг батлах эсвэл татгалзах боломжтой
+              </p>
+              <div className="mb-3.5">
+                <Textarea
+                  label="Тэмдэглэл (заавал биш)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={3}
+                  placeholder="Тэмдэглэл..."
+                />
+              </div>
               <Button
-                className="w-full"
+                className="w-full h-11 !rounded-[13px]"
+                style={{
+                  background:
+                    "linear-gradient(135deg, var(--ok), color-mix(in srgb, var(--ok) 70%, #000))",
+                  boxShadow: "0 10px 22px -10px var(--ok)",
+                  color: "#fff",
+                }}
                 icon={<Check className="w-4 h-4" />}
                 loading={acting}
                 onClick={() => act("approve-step")}
@@ -211,7 +278,14 @@ export default function ProcessDetailPage() {
               </Button>
               <Button
                 variant="danger"
-                className="w-full"
+                className="w-full h-11 !rounded-[13px] mt-2.5"
+                style={{
+                  background: "color-mix(in srgb, var(--rose) 9%, transparent)",
+                  color: "var(--rose)",
+                  border:
+                    "1px solid color-mix(in srgb, var(--rose) 30%, transparent)",
+                  boxShadow: "none",
+                }}
                 icon={<X className="w-4 h-4" />}
                 loading={acting}
                 onClick={() => act("reject-step")}
@@ -222,7 +296,7 @@ export default function ProcessDetailPage() {
           )}
         </GlassPanel>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -239,14 +313,13 @@ function WorkflowProgressView({
 }) {
   const completed = status === "Completed";
   return (
-    <div className="overflow-x-auto pb-2">
-      <div className="flex items-stretch gap-2 min-w-max">
+    <div className="overflow-x-auto pb-1.5 mb-[22px]">
+      <div className="flex items-start gap-1 min-w-max">
         <FlowNode
-          icon={<UserIcon className="w-4 h-4" />}
+          icon={<UserIcon className="w-[21px] h-[21px]" strokeWidth={2} />}
           title={requestedByName}
           subtitle="Хүсэлт гаргасан"
-          color="from-gray-500 to-gray-700"
-          completed
+          background={NODE_BG.pending}
         />
 
         {steps.map((s) => (
@@ -257,11 +330,10 @@ function WorkflowProgressView({
           <>
             <Arrow active />
             <FlowNode
-              icon={<CheckCircle2 className="w-4 h-4" />}
+              icon={<CheckCircle2 className="w-[22px] h-[22px]" />}
               title={type === "Repair" ? "Засвар хийгдсэн" : "Акт хасагдсан"}
               subtitle="Дууссан"
-              color="from-green-500 to-green-700"
-              completed
+              background={NODE_BG.done}
             />
           </>
         )}
@@ -274,26 +346,44 @@ function FlowNode({
   icon,
   title,
   subtitle,
-  color,
-  completed,
+  background,
+  approverText,
+  pulse,
 }: {
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
-  color: string;
-  completed?: boolean;
+  background: string;
+  approverText?: string;
+  pulse?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center w-32 flex-shrink-0">
+    <div className="flex flex-col items-center w-[118px] shrink-0">
       <div
-        className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} text-white flex items-center justify-center shadow-md`}
+        className="relative w-12 h-12 rounded-[14px] flex items-center justify-center text-white shadow-[0_8px_18px_-8px_rgba(0,0,0,.3)]"
+        style={{ background }}
       >
-        {completed ? <CheckCircle2 className="w-5 h-5" /> : icon}
+        {icon}
+        {pulse && (
+          <span
+            className="absolute -top-[3px] -right-[3px] w-[13px] h-[13px] rounded-full"
+            style={{
+              background: "var(--warn)",
+              border: "2.5px solid var(--surface)",
+              animation: "ringPulse 1.6s ease-out infinite",
+            }}
+          />
+        )}
       </div>
-      <div className="text-[10px] text-gray-500 mt-1.5">{subtitle}</div>
-      <div className="text-xs font-semibold text-gray-900 text-center truncate w-full">
+      <div className="text-[10px] text-[var(--text3)] mt-2">{subtitle}</div>
+      <div className="text-[12px] font-semibold text-[var(--text)] text-center leading-[1.25] mt-[1px] w-full truncate">
         {title}
       </div>
+      {approverText && (
+        <div className="text-[10px] text-[var(--text3)] text-center mt-[2px] w-full truncate">
+          {approverText}
+        </div>
+      )}
     </div>
   );
 }
@@ -301,65 +391,52 @@ function FlowNode({
 function ApproverNode({ step }: { step: WorkflowStepProgress }) {
   const completed = step.isCompleted;
   const current = step.isCurrent;
-  const color = completed
-    ? "from-green-500 to-green-700"
+  const background = completed
+    ? NODE_BG.done
     : current
-      ? "from-amber-500 to-amber-700"
-      : "from-gray-300 to-gray-400";
+      ? NODE_BG.current
+      : NODE_BG.pending;
 
   return (
     <>
       <Arrow active={completed} />
-      <div className="flex flex-col items-center w-32 flex-shrink-0">
-        <div
-          className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} text-white flex items-center justify-center shadow-md relative`}
-        >
-          {completed ? (
-            <CheckCircle2 className="w-5 h-5" />
+      <FlowNode
+        icon={
+          completed ? (
+            <Check className="w-[22px] h-[22px]" strokeWidth={2.6} />
           ) : current ? (
-            <Clock className="w-5 h-5" />
+            <Clock className="w-[22px] h-[22px]" strokeWidth={2.2} />
           ) : (
-            <span className="text-xs font-bold">{step.order + 1}</span>
-          )}
-          {current && (
-            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 ring-2 ring-white animate-pulse" />
-          )}
-        </div>
-        <div className="text-[10px] text-gray-500 mt-1.5">Алхам</div>
-        <div className="text-xs font-semibold text-gray-900 text-center w-full truncate">
-          {step.name}
-        </div>
-        <div className="text-[10px] text-gray-500 text-center truncate w-full">
-          {completed && step.approvedByName
+            <span className="text-[15px] font-extrabold">
+              {step.order + 1}
+            </span>
+          )
+        }
+        title={step.name}
+        subtitle="Алхам"
+        background={background}
+        pulse={current}
+        approverText={
+          completed && step.approvedByName
             ? `✓ ${step.approvedByName}`
-            : step.approverNames.slice(0, 2).join(", ")}
-        </div>
-      </div>
+            : step.approverNames.slice(0, 2).join(", ")
+        }
+      />
     </>
   );
 }
 
 function Arrow({ active }: { active?: boolean }) {
   return (
-    <div className="flex items-center justify-center px-1 self-start mt-5">
+    <div className="flex items-center self-start pt-[18px] shrink-0">
       <ArrowRight
-        className={`w-4 h-4 ${active ? "text-primary" : "text-gray-300"}`}
+        className="w-[18px] h-[18px]"
+        strokeWidth={2.2}
+        style={{
+          color: active ? "var(--ok)" : "var(--text3)",
+          opacity: active ? 1 : 0.55,
+        }}
       />
-    </div>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-xs text-gray-500 mb-1">{label}</div>
-      {children}
     </div>
   );
 }

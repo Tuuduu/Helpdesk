@@ -25,9 +25,9 @@ public class DepartmentsController : ControllerBase
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> GetList([FromQuery] Guid? companyId)
+    public async Task<IActionResult> GetList()
     {
-        var result = await _service.GetListAsync(companyId);
+        var result = await _service.GetListAsync();
         return Ok(ApiResponse<List<DepartmentResponse>>.Ok(result));
     }
 

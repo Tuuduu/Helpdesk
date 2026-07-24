@@ -22,5 +22,14 @@ public interface IComputerTransferService
     /// </summary>
     Task<List<TransferRequestListItem>> GetMyPendingApprovalsAsync();
     Task<List<TransferRequestListItem>> GetPendingForReceiverAsync();
+
+    /// <summary>
+    /// Шилжүүлгийн ерөнхий жагсаалт — рольд тааруулсан хамрах хүрээтэй
+    /// (Admin+/МТ инженер: бүгд; Нягтлан: компанийнх + холбоотой; бусад: холбоотой).
+    /// </summary>
+    Task<List<TransferRequestListItem>> GetListAsync();
     Task<List<TransferHistoryItem>> GetHistoryAsync(Guid computerId);
+
+    /// <summary>Нөөц данс руу орсон/гарсан бүх хөдөлгөөний түүх</summary>
+    Task<List<ReserveHistoryItem>> GetReserveHistoryAsync();
 }

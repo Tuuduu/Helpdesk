@@ -2,36 +2,24 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {
-  Download,
-  Search,
   FileSpreadsheet,
   X,
   Monitor,
   HardDrive,
   Cpu,
   Calendar,
+  Filter,
+  BarChart3,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { formatDate, cn } from "@/lib/utils";
 import {
   COMPUTER_STATUS_LABELS,
-  COMPUTER_STATUS_COLORS,
   COMPUTER_KIND_LABELS,
-  COMPUTER_KIND_COLORS,
   type ComputerStatus,
   type ComputerKind,
 } from "@/lib/constants";
-import {
-  GlassPanel,
-  Button,
-  Input,
-  Select,
-  Badge,
-  Card,
-  Table,
-  Spinner,
-  type Column,
-} from "@/components/ui";
+import { Button, Table, Spinner, type Column } from "@/components/ui";
 import type {
   ComputerReportSummary,
   ComputerReportRow,
@@ -51,6 +39,42 @@ const KIND_OPTIONS = [
   { value: "Desktop", label: "Суурин" },
   { value: "Laptop", label: "Зөөврийн" },
 ];
+
+const STATUS_TOKEN_COLORS: Record<ComputerStatus, string> = {
+  Active: "var(--ok)",
+  InRepair: "var(--warn)",
+  InTransfer: "var(--violet)",
+  Retired: "var(--mut)",
+};
+
+const KIND_TOKEN_COLORS: Record<ComputerKind, string> = {
+  Desktop: "var(--blue)",
+  Laptop: "var(--violet)",
+};
+
+const FILTER_CTL =
+  "h-10 px-3 rounded-[11px] border border-[var(--hair)] bg-[var(--surface2)] text-[var(--text)] text-[12.5px] outline-none transition-colors focus:border-[var(--primary2)]";
+
+function TokenPill({
+  color,
+  children,
+}: {
+  color: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10.5px] font-bold whitespace-nowrap"
+      style={{
+        color,
+        background: `color-mix(in srgb, ${color} 12%, transparent)`,
+        borderColor: `color-mix(in srgb, ${color} 26%, transparent)`,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
 
 interface CompanyOption {
   id: string;
@@ -141,13 +165,97 @@ export function ComputerReportTab() {
   const hasFilters =
     dateFrom || dateTo || companyId || status || kind || brand || department;
 
+  // ── Derived viz data (presentation only) ──
+  const reportRows = report?.rows ?? [];
+
+  const statusBreakdown = (
+    [
+      ["Active", "var(--ok)"],
+      ["InRepair", "var(--warn)"],
+      ["InTransfer", "var(--violet)"],
+      ["Retired", "var(--mut)"],
+    ] as [ComputerStatus, string][]
+  ).map(([key, color]) => ({
+    key,
+    color,
+    label: COMPUTER_STATUS_LABELS[key],
+    count: reportRows.filter((r) => r.status === key).length,
+  }));
+  const statusTotal = statusBreakdown.reduce((sum, b) => sum + b.count, 0);
+  let donutAcc = 0;
+  const donutSegments = statusBreakdown
+    .filter((b) => b.count > 0)
+    .map((b) => {
+      const from = (donutAcc / Math.max(statusTotal, 1)) * 360;
+      donutAcc += b.count;
+      const to = (donutAcc / Math.max(statusTotal, 1)) * 360;
+      return `${b.color} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`;
+    });
+  const statusDonut =
+    donutSegments.length > 0
+      ? `conic-gradient(${donutSegments.join(", ")})`
+      : "var(--surface2)";
+
+  const brandCounts = new Map<string, number>();
+  for (const r of reportRows) {
+    const name = r.brand || "Бусад";
+    brandCounts.set(name, (brandCounts.get(name) ?? 0) + 1);
+  }
+  const brandBars = Array.from(brandCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
+  const brandMax = brandBars.length > 0 ? brandBars[0].count : 1;
+  const BRAND_BAR_COLORS = [
+    "var(--primary2)",
+    "var(--blue)",
+    "var(--violet)",
+    "var(--teal)",
+    "var(--warn)",
+  ];
+
+  const summaryCards = report
+    ? [
+        {
+          label: "Нийт",
+          value: String(report.totalCount),
+          icon: Monitor,
+          color: "var(--blue)",
+        },
+        {
+          label: "Идэвхтэй",
+          value: String(report.activeCount),
+          icon: Monitor,
+          color: "var(--ok)",
+        },
+        {
+          label: "Засварт",
+          value: String(report.inRepairCount),
+          icon: HardDrive,
+          color: "var(--warn)",
+        },
+        {
+          label: "Дундаж RAM",
+          value: `${report.averageRamGb} GB`,
+          icon: Cpu,
+          color: "var(--violet)",
+        },
+        {
+          label: "Дундаж нас",
+          value: `${Math.round(report.averageAgeDays)} хоног`,
+          icon: Calendar,
+          color: "var(--teal)",
+        },
+      ]
+    : [];
+
   const columns: Column<ComputerReportRow>[] = [
     {
       key: "assetCode",
       header: "Код",
       width: "w-[130px]",
       render: (r) => (
-        <span className="font-mono text-xs font-medium text-primary">
+        <span className="font-mono text-xs font-bold text-[var(--primary2)]">
           {r.assetCode}
         </span>
       ),
@@ -156,24 +264,26 @@ export function ComputerReportTab() {
       key: "kind",
       header: "Төрөл",
       render: (r) => (
-        <Badge
-          variant="custom"
-          size="sm"
-          className={COMPUTER_KIND_COLORS[r.kind as ComputerKind] ?? ""}
+        <TokenPill
+          color={KIND_TOKEN_COLORS[r.kind as ComputerKind] ?? "var(--mut)"}
         >
           {COMPUTER_KIND_LABELS[r.kind as ComputerKind] ?? r.kind}
-        </Badge>
+        </TokenPill>
       ),
     },
     {
       key: "brand",
       header: "Брэнд / Загвар",
       render: (r) => (
-        <div>
-          <div className="font-medium text-gray-900 text-sm">{r.brand}</div>
-          <div className="text-xs text-gray-500">{r.model}</div>
+        <div className="min-w-0">
+          <div className="font-semibold text-[var(--text)] text-[13px] truncate">
+            {r.brand}
+          </div>
+          <div className="text-[11px] text-[var(--text3)] truncate">
+            {r.model}
+          </div>
           {r.monitor && (
-            <div className="text-[11px] text-gray-400 mt-0.5">
+            <div className="text-[11px] text-[var(--text3)] mt-0.5 truncate">
               Дэлгэц: {r.monitor}
             </div>
           )}
@@ -184,11 +294,13 @@ export function ComputerReportTab() {
       key: "cpu",
       header: "CPU / RAM / GPU",
       render: (r) => (
-        <div>
-          <div className="text-xs text-gray-700 line-clamp-1">{r.cpu}</div>
-          <div className="text-xs text-gray-500">{r.ramGb} GB</div>
+        <div className="min-w-0">
+          <div className="text-xs text-[var(--text2)] line-clamp-1">
+            {r.cpu}
+          </div>
+          <div className="text-[11px] text-[var(--text3)]">{r.ramGb} GB</div>
           {r.gpu && (
-            <div className="text-[11px] text-gray-400 line-clamp-1">
+            <div className="text-[11px] text-[var(--text3)] line-clamp-1">
               {r.gpu}
             </div>
           )}
@@ -199,7 +311,9 @@ export function ComputerReportTab() {
       key: "storages",
       header: "Storage",
       render: (r) => (
-        <span className="text-xs text-gray-600">{r.storages || "—"}</span>
+        <span className="text-xs text-[var(--text2)]">
+          {r.storages || "—"}
+        </span>
       ),
     },
     {
@@ -207,11 +321,11 @@ export function ComputerReportTab() {
       header: "MAC / Домайн",
       render: (r) => (
         <div>
-          <span className="font-mono text-[11px] text-gray-600 line-clamp-2">
+          <span className="font-mono text-[11px] text-[var(--text3)] line-clamp-2">
             {r.macAddress || "—"}
           </span>
           {r.domainName && (
-            <div className="font-mono text-[11px] text-primary mt-0.5">
+            <div className="font-mono text-[11px] text-[var(--primary2)] mt-0.5">
               {r.domainName}
             </div>
           )}
@@ -222,11 +336,17 @@ export function ComputerReportTab() {
       key: "ownerName",
       header: "Эзэмшигч",
       render: (r) => (
-        <div>
-          <div className="text-sm text-gray-900">{r.ownerName}</div>
-          <div className="text-xs text-gray-500">{r.position}</div>
+        <div className="min-w-0">
+          <div className="text-[13px] text-[var(--text)] truncate">
+            {r.ownerName}
+          </div>
+          <div className="text-[11px] text-[var(--text3)] truncate">
+            {r.position}
+          </div>
           {r.department && (
-            <div className="text-[11px] text-gray-400">{r.department}</div>
+            <div className="text-[11px] text-[var(--text3)] truncate">
+              {r.department}
+            </div>
           )}
         </div>
       ),
@@ -235,14 +355,16 @@ export function ComputerReportTab() {
       key: "companyName",
       header: "Компани",
       render: (r) => (
-        <span className="text-gray-600 text-sm">{r.companyName}</span>
+        <span className="text-[var(--text2)] text-[13px]">
+          {r.companyName}
+        </span>
       ),
     },
     {
       key: "accessories",
       header: "Дагалдах",
       render: (r) => (
-        <span className="text-xs text-gray-600 line-clamp-2">
+        <span className="text-xs text-[var(--text2)] line-clamp-2">
           {r.accessories || "—"}
         </span>
       ),
@@ -251,22 +373,20 @@ export function ComputerReportTab() {
       key: "status",
       header: "Төлөв",
       render: (r) => (
-        <Badge
-          variant="custom"
-          size="sm"
-          className={
-            COMPUTER_STATUS_COLORS[r.status as ComputerStatus] ?? ""
+        <TokenPill
+          color={
+            STATUS_TOKEN_COLORS[r.status as ComputerStatus] ?? "var(--mut)"
           }
         >
           {COMPUTER_STATUS_LABELS[r.status as ComputerStatus] ?? r.status}
-        </Badge>
+        </TokenPill>
       ),
     },
     {
       key: "createdAt",
       header: "Бүртгэсэн",
       render: (r) => (
-        <span className="text-gray-500 text-xs">
+        <span className="text-[var(--text3)] text-xs">
           {formatDate(r.createdAt)}
         </span>
       ),
@@ -275,86 +395,93 @@ export function ComputerReportTab() {
 
   return (
     <>
-      <GlassPanel className="mb-6">
-        <h3 className="text-sm font-semibold text-gray-900 mb-4">Шүүлтүүр</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Input
-            label="Эхлэх огноо"
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-          />
-          <Input
-            label="Дуусах огноо"
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-          />
-          <Select
-            label="Төлөв"
-            options={STATUS_OPTIONS}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          />
-          <Select
-            label="Төрөл"
-            options={KIND_OPTIONS}
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          />
-          {companies.length > 0 && (
-            <Select
-              label="Компани"
-              options={[
-                { value: "", label: "Бүх компани" },
-                ...companies.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              value={companyId}
-              onChange={(e) => setCompanyId(e.target.value)}
-            />
-          )}
-          <Input
-            label="Брэнд"
-            placeholder="Dell, HP, Lenovo..."
-            value={brand}
-            onChange={(e) => setBrand(e.target.value)}
-          />
-          <Input
-            label="Хэлтэс"
-            placeholder="НББ, IT..."
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-          />
+      {/* Compact filter bar */}
+      <div className="glass flex flex-wrap items-center gap-2.5 px-4 py-3.5 mb-[18px]">
+        <div className="flex items-center gap-2 pr-1 text-[var(--text2)]">
+          <Filter className="w-4 h-4" style={{ color: "var(--primary2)" }} />
+          <span className="text-[12.5px] font-semibold">Шүүлт:</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-gray-100">
-          <Button
-            icon={<Search className="w-4 h-4" />}
-            onClick={handlePreview}
-            loading={loading}
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+          className={FILTER_CTL}
+        />
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+          className={FILTER_CTL}
+        />
+        {companies.length > 0 && (
+          <select
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            className={cn(FILTER_CTL, "cursor-pointer")}
           >
-            Тайлан харах
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<Download className="w-4 h-4" />}
-            onClick={handleExport}
-            loading={exporting}
+            <option value="">Бүх компани</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className={cn(FILTER_CTL, "cursor-pointer")}
+        >
+          {STATUS_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value)}
+          className={cn(FILTER_CTL, "cursor-pointer")}
+        >
+          {KIND_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          placeholder="Брэнд..."
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
+          className={cn(FILTER_CTL, "w-[130px] placeholder:text-[var(--text3)]")}
+        />
+        <input
+          type="text"
+          placeholder="Хэлтэс..."
+          value={department}
+          onChange={(e) => setDepartment(e.target.value)}
+          className={cn(FILTER_CTL, "w-[120px] placeholder:text-[var(--text3)]")}
+        />
+        <div className="flex-1" />
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[11px] border border-[var(--hair)] bg-transparent text-[var(--text3)] text-xs font-semibold transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
           >
-            Excel татах
-          </Button>
-          {hasFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<X className="w-3 h-3" />}
-              onClick={clearFilters}
-            >
-              Цэвэрлэх
-            </Button>
-          )}
-        </div>
-      </GlassPanel>
+            <X className="w-3.5 h-3.5" />
+            Цэвэрлэх
+          </button>
+        )}
+        <Button
+          icon={<BarChart3 className="w-4 h-4" />}
+          onClick={handlePreview}
+          loading={loading}
+        >
+          Тайлан гаргах
+        </Button>
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
@@ -362,46 +489,127 @@ export function ComputerReportTab() {
         </div>
       ) : report ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
-            <Card
-              title="Нийт"
-              value={report.totalCount}
-              icon={<Monitor className="w-5 h-5" />}
-            />
-            <Card
-              title="Идэвхтэй"
-              value={report.activeCount}
-              icon={<Monitor className="w-5 h-5" />}
-            />
-            <Card
-              title="Засварт"
-              value={report.inRepairCount}
-              icon={<HardDrive className="w-5 h-5" />}
-            />
-            <Card
-              title="Дундаж RAM"
-              value={`${report.averageRamGb} GB`}
-              icon={<Cpu className="w-5 h-5" />}
-            />
-            <Card
-              title="Дундаж нас"
-              value={`${Math.round(report.averageAgeDays)} хоног`}
-              icon={<Calendar className="w-5 h-5" />}
-            />
+          {/* Summary cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-4">
+            {summaryCards.map((s) => {
+              const Icon = s.icon;
+              const tint = `color-mix(in srgb, ${s.color} 12%, transparent)`;
+              return (
+                <div
+                  key={s.label}
+                  className="glass relative overflow-hidden p-5"
+                >
+                  <div
+                    className="absolute top-0 right-0 w-20 h-20 rounded-full opacity-60 blur-[20px] translate-x-[30%] -translate-y-[30%]"
+                    style={{ background: tint }}
+                  />
+                  <div className="relative">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+                      style={{ background: tint, color: s.color }}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="text-[26px] font-extrabold tracking-[-1px] text-[var(--text)] whitespace-nowrap">
+                      {s.value}
+                    </div>
+                    <div className="text-xs text-[var(--text2)] mt-px">
+                      {s.label}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <GlassPanel padding="none">
-            <Table
-              columns={columns}
-              data={report.rows}
-              rowKey={(row) => row.assetCode}
-              emptyMessage="Компьютер олдсонгүй"
-            />
-          </GlassPanel>
+          {/* Viz row */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-4 mb-4">
+            <div className="glass px-[22px] py-5">
+              <h3 className="text-sm font-bold text-[var(--text)] mb-4">
+                Төлөвөөр
+              </h3>
+              <div className="flex items-center gap-[18px]">
+                <div
+                  className="relative w-[110px] h-[110px] flex-shrink-0 rounded-full"
+                  style={{ background: statusDonut }}
+                >
+                  <div className="absolute inset-[19px] rounded-full flex flex-col items-center justify-center bg-[var(--surface3)]">
+                    <span className="text-[22px] font-extrabold text-[var(--text)]">
+                      {statusTotal}
+                    </span>
+                    <span className="text-[9.5px] text-[var(--text3)]">
+                      нийт
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 flex flex-col gap-2">
+                  {statusBreakdown.map((l) => (
+                    <div key={l.key} className="flex items-center gap-2">
+                      <span
+                        className="w-[9px] h-[9px] rounded-full flex-shrink-0"
+                        style={{ background: l.color }}
+                      />
+                      <span className="flex-1 text-xs text-[var(--text2)]">
+                        {l.label}
+                      </span>
+                      <span className="text-[12.5px] font-bold text-[var(--text)]">
+                        {l.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="glass px-[22px] py-5">
+              <h3 className="text-sm font-bold text-[var(--text)] mb-4">
+                Брэндээр
+              </h3>
+              {brandBars.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                  {brandBars.map((b, i) => (
+                    <div key={b.name} className="flex items-center gap-3">
+                      <span className="w-16 text-xs font-medium text-[var(--text2)] truncate">
+                        {b.name}
+                      </span>
+                      <div className="flex-1 h-[9px] rounded-full bg-[var(--surface2)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.round(
+                              (b.count / Math.max(brandMax, 1)) * 100
+                            )}%`,
+                            background:
+                              BRAND_BAR_COLORS[i % BRAND_BAR_COLORS.length],
+                          }}
+                        />
+                      </div>
+                      <span className="w-6 text-right text-[12.5px] font-bold text-[var(--text)]">
+                        {b.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-[var(--text3)]">
+                  Мэдээлэл алга
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Data table */}
+          <Table
+            columns={columns}
+            data={report.rows}
+            rowKey={(row) => row.assetCode}
+            emptyMessage="Компьютер олдсонгүй"
+          />
 
           {report.rows.length > 0 && (
-            <div className="flex items-center justify-between mt-4 text-sm text-gray-500">
-              <span>Нийт {report.rows.length} компьютер</span>
+            <div className="flex items-center justify-between mt-3 px-1">
+              <span className="text-xs text-[var(--text3)]">
+                Нийт {report.rows.length} компьютер
+              </span>
               <Button
                 variant="secondary"
                 size="sm"
@@ -415,14 +623,24 @@ export function ComputerReportTab() {
           )}
         </>
       ) : (
-        <GlassPanel>
-          <div className="flex flex-col items-center justify-center py-16 text-gray-400">
-            <Monitor className="w-12 h-12 mb-3 opacity-30" />
-            <p className="text-sm">
-              Шүүлтүүр тохируулаад &quot;Тайлан харах&quot; дарна уу
-            </p>
+        <div className="glass px-10 py-[70px] text-center">
+          <div
+            className="w-[72px] h-[72px] mx-auto mb-4 rounded-[20px] flex items-center justify-center"
+            style={{
+              background: "color-mix(in srgb, var(--primary) 10%, transparent)",
+            }}
+          >
+            <Monitor className="w-9 h-9" style={{ color: "var(--primary2)" }} />
           </div>
-        </GlassPanel>
+          <h3 className="text-base font-bold text-[var(--text)] mb-1">
+            Тайлан үүсгэхэд бэлэн
+          </h3>
+          <p className="text-[13px] text-[var(--text3)]">
+            Шүүлтүүрээ тохируулаад{" "}
+            <b className="text-[var(--text2)]">&quot;Тайлан гаргах&quot;</b>{" "}
+            товчийг дарна уу
+          </p>
+        </div>
       )}
     </>
   );

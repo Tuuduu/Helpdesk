@@ -9,22 +9,30 @@ import {
   UserCircle,
   Settings,
   Monitor,
-  HardDrive,
   ArrowLeftRight,
   Wrench,
   BookUser,
   Megaphone,
+  Bell,
   type LucideIcon,
 } from "lucide-react";
 
 // ── Roles ──
-export type UserRole = "SuperAdmin" | "Admin" | "User" | "ITStorekeeper";
+export type UserRole =
+  | "SuperAdmin"
+  | "Admin"
+  | "User"
+  | "ITStorekeeper"
+  | "Accountant"
+  | "HRManager";
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   SuperAdmin: "Супер админ",
   Admin: "Админ",
   User: "Хэрэглэгч",
-  ITStorekeeper: "МТ-ийн нярав",
+  ITStorekeeper: "МТ инженер",
+  Accountant: "Нягтлан бодогч",
+  HRManager: "Хүний нөөцийн менежер",
 };
 
 // ── Ticket Status ──
@@ -152,11 +160,73 @@ export const CALL_TYPE_LABELS: Record<CallType, string> = {
 };
 
 // ── Navigation ──
+/** SuperAdmin-аас хэрэглэгч бүрт олгодог эрхийн флагууд (AuthUser талбарууд) */
+export type PermissionKey =
+  | "canAddComputers"
+  | "canViewReports"
+  | "canViewVendors";
+
 export interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
   roles: UserRole[];
+  /** Байвал: SuperAdmin эсвэл энэ флаг олгогдсон хэрэглэгчид л харагдана */
+  permission?: PermissionKey;
+}
+
+export interface NavSection {
+  label: string;
+  paths: string[];
+}
+
+/** Дизайны дагуу sidebar nav-ийн хэсэгчилсэн бүлэглэл (Х→CSS-ээр том үсэг) */
+export const SIDEBAR_SECTIONS: NavSection[] = [
+  {
+    label: "Үндсэн",
+    paths: ["/dashboard"],
+  },
+  {
+    label: "Дуудлага",
+    paths: ["/tickets", "/feedback"],
+  },
+  {
+    label: "Хөрөнгө",
+    paths: ["/computers", "/my-computers", "/transfers", "/processes", "/vendors"],
+  },
+  {
+    label: "Удирдлага",
+    paths: ["/users", "/reports", "/notifications", "/announcements", "/settings", "/about"],
+  },
+];
+
+/** Topbar-т харуулах хуудасны гарчиг, тайлбар (дизайн: topbar-т title/desc) */
+export const PAGE_META: { prefix: string; title: string; desc: string }[] = [
+  { prefix: "/dashboard", title: "Хянах самбар", desc: "Системийн ерөнхий үзүүлэлтүүд" },
+  { prefix: "/tickets/create", title: "Тикет үүсгэх", desc: "Шинэ хүсэлт бүртгэх" },
+  { prefix: "/tickets", title: "Тикетүүд", desc: "Дуудлага, хүсэлтийн жагсаалт" },
+  { prefix: "/users", title: "Хэрэглэгчид", desc: "Системийн хэрэглэгчдийн удирдлага" },
+  { prefix: "/computers", title: "Компьютер хөрөнгө", desc: "Нөөц ба хуваарилалтын удирдлага" },
+  { prefix: "/my-computers", title: "Миний компьютер", desc: "Танд бүртгэлтэй төхөөрөмжүүд" },
+  { prefix: "/transfers", title: "Шилжүүлэг", desc: "Компьютер шилжүүлгийн хүсэлтүүд" },
+  { prefix: "/processes", title: "Засвар & Акт", desc: "Засвар, актлах процессууд" },
+  { prefix: "/reports", title: "Тайлан", desc: "Тайлан гаргах, экспортлох" },
+  { prefix: "/feedback", title: "Санал хүсэлт", desc: "Хэрэглэгчдийн санал, үнэлгээ" },
+  { prefix: "/vendors", title: "Харилцагч лавлах", desc: "Гадны харилцагчдын жагсаалт" },
+  { prefix: "/notifications", title: "Мэдэгдэл", desc: "Танд ирсэн бүх мэдэгдэл" },
+  { prefix: "/announcements", title: "Зарлал", desc: "Нэвтрэх хуудасны зарлалын удирдлага" },
+  { prefix: "/settings", title: "Тохиргоо", desc: "Системийн тохиргоо" },
+  { prefix: "/about", title: "Тухай", desc: "Системийн танилцуулга" },
+  { prefix: "/profile", title: "Профайл", desc: "Хувийн мэдээлэл" },
+];
+
+export function getPageMeta(pathname: string): { title: string; desc: string } {
+  // Урт prefix эхэлж таарна (/tickets/create нь /tickets-ээс өмнө)
+  const sorted = [...PAGE_META].sort((a, b) => b.prefix.length - a.prefix.length);
+  const hit = sorted.find(
+    (m) => pathname === m.prefix || pathname.startsWith(m.prefix + "/")
+  );
+  return hit ?? { title: "Helpdesk", desc: "" };
 }
 
 export const SIDEBAR_NAV: NavItem[] = [
@@ -170,19 +240,19 @@ export const SIDEBAR_NAV: NavItem[] = [
     label: "Тикет үүсгэх",
     path: "/tickets/create",
     icon: PlusCircle,
-    roles: ["SuperAdmin", "Admin", "User"],
+    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper", "Accountant", "HRManager"],
   },
   {
-    label: "Тикетүүд",
+    label: "Тикет",
     path: "/tickets",
     icon: Ticket,
     roles: ["SuperAdmin", "Admin"],
   },
   {
-    label: "Миний тикетүүд",
+    label: "Тикет",
     path: "/tickets",
     icon: Ticket,
-    roles: ["User"],
+    roles: ["User", "ITStorekeeper", "Accountant", "HRManager"],
   },
   {
     label: "Хэрэглэгчид",
@@ -191,49 +261,60 @@ export const SIDEBAR_NAV: NavItem[] = [
     roles: ["SuperAdmin", "Admin"],
   },
   {
+    // Admin/нярав — компьютерийн бүрэн бүртгэл
     label: "Компьютер",
     path: "/computers",
     icon: Monitor,
-    roles: ["SuperAdmin", "Admin", "ITStorekeeper"],
+    roles: ["SuperAdmin", "Admin", "ITStorekeeper", "Accountant", "HRManager"],
   },
   {
-    label: "Миний компьютер",
+    // Энгийн хэрэглэгч — өөрийн компьютер (дизайны дагуу ганц "Компьютер" item)
+    label: "Компьютер",
     path: "/my-computers",
-    icon: HardDrive,
-    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper"],
+    icon: Monitor,
+    roles: ["User"],
   },
   {
     label: "Шилжүүлэг",
     path: "/transfers",
     icon: ArrowLeftRight,
-    roles: ["SuperAdmin", "ITStorekeeper", "User", "Admin"],
+    roles: ["SuperAdmin", "ITStorekeeper", "User", "Admin", "Accountant", "HRManager"],
   },
   {
     label: "Засвар & Акт",
     path: "/processes",
     icon: Wrench,
-    roles: ["SuperAdmin", "ITStorekeeper", "User", "Admin"],
+    roles: ["SuperAdmin", "ITStorekeeper", "User", "Admin", "Accountant", "HRManager"],
   },
   {
     label: "Тайлан",
     path: "/reports",
     icon: FileBarChart,
-    roles: ["SuperAdmin", "Admin"],
+    roles: ["SuperAdmin", "Admin", "Accountant", "HRManager"],
+    permission: "canViewReports",
   },
   {
     label: "Санал хүсэлт",
     path: "/feedback",
     icon: MessageSquare,
-    roles: ["SuperAdmin", "Admin", "User"],
+    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper", "Accountant", "HRManager"],
   },
   {
     label: "Харилцагч лавлах",
     path: "/vendors",
     icon: BookUser,
-    roles: ["SuperAdmin", "Admin"],
+    roles: ["SuperAdmin", "Admin", "Accountant", "HRManager"],
+    permission: "canViewVendors",
   },
   {
+    // Танд ирсэн мэдэгдлийн inbox — бүх рольд
     label: "Мэдэгдэл",
+    path: "/notifications",
+    icon: Bell,
+    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper", "Accountant", "HRManager"],
+  },
+  {
+    label: "Зарлал",
     path: "/announcements",
     icon: Megaphone,
     roles: ["SuperAdmin", "Admin"],
@@ -248,13 +329,13 @@ export const SIDEBAR_NAV: NavItem[] = [
     label: "Тухай",
     path: "/about",
     icon: Info,
-    roles: ["SuperAdmin", "Admin", "User"],
+    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper", "Accountant", "HRManager"],
   },
   {
     label: "Профайл",
     path: "/profile",
     icon: UserCircle,
-    roles: ["SuperAdmin", "Admin", "User"],
+    roles: ["SuperAdmin", "Admin", "User", "ITStorekeeper", "Accountant", "HRManager"],
   },
 ];
 

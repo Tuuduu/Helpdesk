@@ -25,6 +25,14 @@ public class ComputerTransfersController : ControllerBase
         return Ok(ApiResponse<TransferRequestResponse>.Ok(result, "Шилжүүлгийн хүсэлт илгээгдлээ"));
     }
 
+    /// <summary>Рольд тааруулсан хамрах хүрээтэй ерөнхий жагсаалт</summary>
+    [HttpGet]
+    public async Task<IActionResult> GetList()
+    {
+        var result = await _transferService.GetListAsync();
+        return Ok(ApiResponse<List<TransferRequestListItem>>.Ok(result));
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id)
     {

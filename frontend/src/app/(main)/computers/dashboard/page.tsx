@@ -25,18 +25,28 @@ import {
   CartesianGrid,
 } from "recharts";
 import { api } from "@/lib/api";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { GlassPanel, Button, Spinner } from "@/components/ui";
 import type { ComputerDashboardResponse } from "@/types/computer";
 
+/** Дизайн: семантик токен палитр (theme дагадаг) */
 const PIE_COLORS = [
-  "#2D2C70",
-  "#6b5fff",
-  "#8b7fff",
-  "#a99fff",
-  "#c4bfff",
-  "#d4cfff",
+  "var(--primary2)",
+  "var(--blue)",
+  "var(--violet)",
+  "var(--teal)",
+  "var(--ok)",
+  "var(--warn)",
 ];
+
+/** Дизайн: recharts tooltip-ийг glass surface болгоно */
+const TOOLTIP_STYLE: React.CSSProperties = {
+  background: "var(--surface3)",
+  border: "1px solid var(--hair)",
+  borderRadius: 12,
+  color: "var(--text)",
+  boxShadow: "var(--shadow)",
+  fontSize: 12,
+};
 
 export default function ComputersDashboardPage() {
   const router = useRouter();
@@ -65,57 +75,65 @@ export default function ComputersDashboardPage() {
   if (!data) return null;
 
   const statusData = [
-    { name: "Идэвхтэй", value: data.activeCount, color: "#10b981" },
-    { name: "Засварт", value: data.inRepairCount, color: "#f59e0b" },
-    { name: "Шилжиж буй", value: data.inTransferCount, color: "#6b5fff" },
-    { name: "Хасагдсан", value: data.retiredCount, color: "#9ca3af" },
+    { name: "Идэвхтэй", value: data.activeCount, color: "var(--ok)" },
+    { name: "Засварт", value: data.inRepairCount, color: "var(--warn)" },
+    { name: "Шилжиж буй", value: data.inTransferCount, color: "var(--violet)" },
+    { name: "Хасагдсан", value: data.retiredCount, color: "var(--mut)" },
   ].filter((s) => s.value > 0);
 
   return (
-    <>
-      <PageHeader
-        title="Компьютер · Хянах самбар"
-        description="Хөрөнгийн ерөнхий статистик"
-        actions={
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => router.push("/computers")}
-          >
-            Жагсаалт руу
-          </Button>
-        }
-      />
+    <div className="animate-float-up">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3 mx-0.5">
+          <h3 className="m-0 text-base font-bold text-[var(--text)] tracking-[-0.3px]">
+            Хөрөнгийн ерөнхий статистик
+          </h3>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ArrowLeft className="w-[15px] h-[15px]" />}
+          onClick={() => router.push("/computers")}
+          className="!rounded-[11px]"
+        >
+          Жагсаалт руу
+        </Button>
+      </div>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      {/* Scope cards (дизайн: icon tile + том тоо) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-5">
         <KpiCard
-          icon={<Monitor className="w-5 h-5" />}
+          icon={<Monitor className="w-[22px] h-[22px]" />}
           label="Нийт"
+          sub="Бүх бүртгэл"
           value={data.totalCount}
-          color="from-primary to-primary-700"
+          token="--blue"
         />
         <KpiCard
-          icon={<Monitor className="w-5 h-5" />}
+          icon={<Monitor className="w-[22px] h-[22px]" />}
           label="Идэвхтэй"
+          sub="Ашиглагдаж буй"
           value={data.activeCount}
-          color="from-green-500 to-green-700"
+          token="--ok"
         />
         <KpiCard
-          icon={<Wrench className="w-5 h-5" />}
+          icon={<Wrench className="w-[22px] h-[22px]" />}
           label="Засварт"
+          sub="Засвар хийгдэж буй"
           value={data.inRepairCount}
-          color="from-amber-500 to-amber-700"
+          token="--warn"
         />
         <KpiCard
-          icon={<ArrowLeftRight className="w-5 h-5" />}
+          icon={<ArrowLeftRight className="w-[22px] h-[22px]" />}
           label="Шилжиж буй"
+          sub="Шилжүүлэг хүлээж буй"
           value={data.inTransferCount}
-          color="from-purple-500 to-purple-700"
+          token="--violet"
         />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-5">
         <MiniStat
           icon={<Cpu className="w-4 h-4" />}
           label="Дундаж RAM"
@@ -138,14 +156,14 @@ export default function ComputersDashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Status pie */}
-        <GlassPanel>
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">
+        <GlassPanel className="!rounded-[20px]">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
             Төлөв тус бүрийн хуваарилалт
           </h3>
           {statusData.length === 0 ? (
-            <p className="text-xs text-gray-500 italic py-10 text-center">
+            <p className="text-xs text-[var(--text3)] italic py-10 text-center">
               Өгөгдөл алга
             </p>
           ) : (
@@ -163,57 +181,74 @@ export default function ComputersDashboardPage() {
                   labelLine={false}
                 >
                   {statusData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
+                    <Cell key={i} fill={entry.color} stroke="transparent" />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
               </PieChart>
             </ResponsiveContainer>
           )}
         </GlassPanel>
 
         {/* Brand bars */}
-        <GlassPanel>
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">
+        <GlassPanel className="!rounded-[20px]">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
             Брэнд тус бүр
           </h3>
           {data.byBrand.length === 0 ? (
-            <p className="text-xs text-gray-500 italic py-10 text-center">
+            <p className="text-xs text-[var(--text3)] italic py-10 text-center">
               Өгөгдөл алга
             </p>
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={data.byBrand.slice(0, 8)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#6b5fff" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--hair)" />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 11, fill: "var(--text3)" }}
+                  axisLine={{ stroke: "var(--hair)" }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "var(--text3)" }}
+                  allowDecimals={false}
+                  axisLine={{ stroke: "var(--hair)" }}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={TOOLTIP_STYLE}
+                  cursor={{ fill: "var(--surface2)" }}
+                />
+                <Bar
+                  dataKey="count"
+                  fill="var(--primary2)"
+                  radius={[6, 6, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           )}
         </GlassPanel>
 
         {/* Per company */}
-        <GlassPanel className="lg:col-span-2">
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">
+        <GlassPanel className="lg:col-span-2 !rounded-[20px]">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
             Компани тус бүр
           </h3>
           {data.byCompany.length === 0 ? (
-            <p className="text-xs text-gray-500 italic py-10 text-center">
+            <p className="text-xs text-[var(--text3)] italic py-10 text-center">
               Өгөгдөл алга
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {data.byCompany.map((c, i) => {
                 const max = Math.max(...data.byCompany.map((x) => x.count));
                 const pct = (c.count / max) * 100;
                 return (
                   <div key={i} className="flex items-center gap-3">
-                    <span className="text-sm text-gray-700 w-40 truncate">
+                    <span className="text-[12.5px] text-[var(--text2)] w-40 truncate">
                       {c.name}
                     </span>
-                    <div className="flex-1 bg-gray-100 rounded-full h-2 overflow-hidden">
+                    <div className="flex-1 bg-[var(--surface2)] border border-[var(--hair2)] rounded-full h-2 overflow-hidden">
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -222,7 +257,7 @@ export default function ComputersDashboardPage() {
                         }}
                       />
                     </div>
-                    <span className="text-sm font-medium text-gray-900 w-10 text-right">
+                    <span className="text-[13px] font-bold text-[var(--text)] w-10 text-right">
                       {c.count}
                     </span>
                   </div>
@@ -232,34 +267,45 @@ export default function ComputersDashboardPage() {
           )}
         </GlassPanel>
       </div>
-    </>
+    </div>
   );
 }
 
 function KpiCard({
   icon,
   label,
+  sub,
   value,
-  color,
+  token,
 }: {
   icon: React.ReactNode;
   label: string;
+  sub: string;
   value: number;
-  color: string;
+  token: string;
 }) {
   return (
-    <GlassPanel padding="md">
+    <GlassPanel padding="md" className="!rounded-[19px]">
       <div className="flex items-center gap-3">
         <div
-          className={`w-10 h-10 rounded-lg bg-gradient-to-br ${color} text-white flex items-center justify-center`}
+          className="w-11 h-11 rounded-[13px] flex items-center justify-center shrink-0"
+          style={{
+            background: `color-mix(in srgb, var(${token}) 12%, transparent)`,
+            color: `var(${token})`,
+          }}
         >
           {icon}
         </div>
-        <div>
-          <div className="text-[11px] text-gray-500 uppercase tracking-wide font-semibold">
-            {label}
+        <div className="text-left leading-[1.25] min-w-0">
+          <div className="text-sm font-bold text-[var(--text)]">{label}</div>
+          <div className="text-[11.5px] text-[var(--text3)] truncate">
+            {sub}
           </div>
-          <div className="text-2xl font-bold text-gray-900">{value}</div>
+        </div>
+      </div>
+      <div className="flex items-end justify-between mt-4">
+        <div className="text-[30px] font-extrabold tracking-[-1px] text-[var(--text)]">
+          {value}
         </div>
       </div>
     </GlassPanel>
@@ -276,13 +322,13 @@ function MiniStat({
   value: string | number;
 }) {
   return (
-    <div className="flex items-center gap-2 bg-white/50 backdrop-blur border border-white/60 rounded-lg px-3 py-2">
-      <div className="text-primary">{icon}</div>
+    <div className="flex items-center gap-2.5 bg-[var(--surface2)] border border-[var(--hair)] rounded-[13px] px-3 py-2.5">
+      <div className="text-[var(--primary2)]">{icon}</div>
       <div className="flex-1 min-w-0">
-        <div className="text-[10px] text-gray-500 uppercase font-semibold">
+        <div className="text-[10px] text-[var(--text3)] uppercase font-semibold tracking-[.4px]">
           {label}
         </div>
-        <div className="text-sm font-semibold text-gray-900 truncate">
+        <div className="text-sm font-bold text-[var(--text)] truncate">
           {value}
         </div>
       </div>

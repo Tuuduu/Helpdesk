@@ -13,7 +13,7 @@ namespace BishreltHelpdesk.API.Controllers;
 
 [ApiController]
 [Route("api/vendor-contacts")]
-[Authorize(Policy = Policies.AdminOrAbove)]
+[Authorize(Policy = Policies.CanViewVendors)]
 public class VendorContactsController : ControllerBase
 {
     private readonly AppDbContext _context;

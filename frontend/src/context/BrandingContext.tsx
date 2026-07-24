@@ -7,6 +7,9 @@ export interface Branding {
   companyName: string;
   companySubtitle: string;
   logoText: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  contactAddress?: string;
 }
 
 interface BrandingContextType extends Branding {

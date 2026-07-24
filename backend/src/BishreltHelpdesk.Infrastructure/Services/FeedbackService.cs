@@ -45,6 +45,10 @@ public class FeedbackService : IFeedbackService
 
         if (_currentUser.UserId.HasValue)
         {
+            // Зөвхөн тикетийг үүсгэсэн хэрэглэгч үнэлгээ өгнө (guest тикет үл хамаарна)
+            if (ticket.RequestedById != _currentUser.UserId.Value)
+                throw new BadRequestException("Зөвхөн тикет үүсгэсэн хэрэглэгч үнэлгээ өгөх боломжтой");
+
             var existing = await _feedbackRepository.GetByTicketAndUserAsync(request.TicketId, _currentUser.UserId.Value);
             if (existing != null)
                 throw new BadRequestException("Та энэ тикетэд аль хэдийн үнэлгээ өгсөн байна");

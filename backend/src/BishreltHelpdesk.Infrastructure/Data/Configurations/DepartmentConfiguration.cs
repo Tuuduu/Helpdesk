@@ -14,11 +14,7 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
 
         builder.Property(d => d.Name).HasMaxLength(150).IsRequired();
 
-        builder.HasOne(d => d.Company)
-            .WithMany()
-            .HasForeignKey(d => d.CompanyId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasIndex(d => new { d.CompanyId, d.Name }).IsUnique();
+        // Хэлтэс нийт компанид нийтлэг — нэр глобал давхардахгүй
+        builder.HasIndex(d => d.Name).IsUnique();
     }
 }

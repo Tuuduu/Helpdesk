@@ -40,6 +40,14 @@ public class ComputerRepairsController : ControllerBase
         return Ok(ApiResponse<List<ProcessRequestListItem>>.Ok(result));
     }
 
+    // Бүх засварын хүсэлт (түүх) — рольд тохирсон хамрах хүрээгээр
+    [HttpGet]
+    public async Task<IActionResult> GetList()
+    {
+        var result = await _service.GetListAsync(WorkflowType.Repair);
+        return Ok(ApiResponse<List<ProcessRequestListItem>>.Ok(result));
+    }
+
     [HttpPost("{id:guid}/approve-step")]
     public async Task<IActionResult> ApproveStep(Guid id, [FromBody] ProcessActionRequest request)
     {

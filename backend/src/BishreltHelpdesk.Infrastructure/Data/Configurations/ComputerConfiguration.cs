@@ -15,6 +15,7 @@ public class ComputerConfiguration : IEntityTypeConfiguration<Computer>
 
         builder.Property(c => c.AssetCode).HasMaxLength(30).IsRequired();
         builder.HasIndex(c => c.AssetCode).IsUnique();
+        builder.Property(c => c.AssetNumber).HasMaxLength(100);
 
         builder.Property(c => c.Brand).HasMaxLength(100).IsRequired();
         builder.Property(c => c.Model).HasMaxLength(100).IsRequired();

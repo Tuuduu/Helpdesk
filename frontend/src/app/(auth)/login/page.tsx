@@ -1,14 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Mail, Lock, User, Phone, Monitor, Briefcase, CheckCircle2 } from "lucide-react";
+import { useState, useEffect, type ReactNode, type CSSProperties } from "react";
+import { Mail, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { getDefaultPathForRole } from "@/lib/utils";
-import { GlassPanel, Button, Input, Select, Textarea } from "@/components/ui";
-import { Logo } from "@/components/layout/Logo";
 import { LoginContacts } from "@/components/login/LoginContacts";
 import { LoginAnnouncements } from "@/components/login/LoginAnnouncements";
+import { AuthPrimaryButton } from "@/components/login/AuthPrimaryButton";
+import { AuthSelect } from "@/components/login/AuthSelect";
+import {
+  lblStyle,
+  fieldStyle,
+  areaStyle,
+  seg,
+} from "@/components/login/authStyles";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import type { PublicAnnouncement } from "@/types/announcement";
@@ -19,9 +25,33 @@ interface PublicTicketResponse { ticketNumber: string; title: string; companyNam
 
 type Tab = "login" | "ticket";
 
+const CARD_STYLE: CSSProperties = {
+  position: "relative",
+  zIndex: 2,
+  padding: "34px 36px 30px",
+  borderRadius: "26px",
+  background: "var(--card)",
+  border: "1px solid var(--glass-hi)",
+  boxShadow: "var(--shadow-lg)",
+  color: "var(--text)",
+  animation: "floatUp .55s .06s cubic-bezier(.2,.8,.2,1) both",
+  // Таб солиход өргөн жигд шилжинэ (нэвтрэх нарийвтар, тикет өргөн)
+  transition: "width .4s cubic-bezier(.2,.8,.2,1)",
+};
+
+const errorBoxStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "8px",
+  padding: "9px 12px",
+  borderRadius: "11px",
+  background: "color-mix(in srgb,var(--rose) 11%,transparent)",
+  border: "1px solid color-mix(in srgb,var(--rose) 25%,transparent)",
+};
+
 export default function LoginPage() {
   const { login, isAuthenticated, role } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("ticket");
+  const [activeTab, setActiveTab] = useState<Tab>("login");
   const [announcements, setAnnouncements] = useState<PublicAnnouncement[]>([]);
 
   useEffect(() => {
@@ -36,84 +66,119 @@ export default function LoginPage() {
     });
   }, []);
 
-  if (isAuthenticated) {
-    return null;
-  }
-
-  const hasAnnouncements = announcements.length > 0;
+  if (isAuthenticated) return null;
 
   return (
     <>
+      {/* ── Form card ── */}
       <div
-        className={
-          hasAnnouncements
-            ? "grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 max-w-5xl mx-auto items-start"
-            : "max-w-lg mx-auto w-full"
-        }
+        style={{
+          ...CARD_STYLE,
+          width: activeTab === "ticket" ? "min(620px,94vw)" : "min(500px,94vw)",
+        }}
       >
-        {hasAnnouncements && (
-          <div className="w-full md:sticky md:top-6">
-            <LoginAnnouncements items={announcements} />
-          </div>
-        )}
-        <div className={hasAnnouncements ? "w-full max-w-lg md:ml-auto" : "w-full"}>
-          <GlassPanel variant="elevated" padding="lg" className="w-full">
-            <div className="flex justify-center mb-5">
-              <Logo variant="full" theme="light" />
-            </div>
-
-            {/* Tabs */}
-            <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setActiveTab("ticket")}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                  activeTab === "ticket"
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                Тикет захиалах
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("login")}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                  activeTab === "login"
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                Нэвтрэх
-              </button>
-            </div>
-
-            {activeTab === "login" ? (
-              <LoginForm login={login} />
-            ) : (
-              <PublicTicketForm />
-            )}
-          </GlassPanel>
+        {/* Tabs */}
+        <div
+          style={{
+            display: "flex",
+            gap: "4px",
+            padding: "4px",
+            borderRadius: "14px",
+            background: "var(--surface2)",
+            border: "1px solid var(--hair)",
+            marginBottom: "22px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("ticket")}
+            style={seg(activeTab === "ticket")}
+          >
+            Тикет захиалах
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("login")}
+            style={seg(activeTab === "login")}
+          >
+            Нэвтрэх
+          </button>
         </div>
+
+        {activeTab === "login" ? <LoginForm login={login} /> : <PublicTicketForm />}
       </div>
-      <LoginContacts />
+
+      {/* ── Below: announcements + engineers + partners + contacts ── */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 2,
+          width: "min(960px,96vw)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "30px",
+          marginTop: "6px",
+          animation: "floatUp .6s .14s both",
+        }}
+      >
+        <LoginAnnouncements items={announcements} />
+        <LoginContacts />
+      </div>
     </>
   );
 }
 
+// ── Icon-wrapped field (email / password) ──────────────────────────
+
+function IconField({
+  icon,
+  children,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="auth-field-wrap"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "11px",
+        height: "46px",
+        padding: "0 14px",
+        borderRadius: "13px",
+        background: "var(--surface2)",
+        border: "1px solid var(--hair)",
+        transition: "border-color .16s, box-shadow .16s",
+      }}
+    >
+      {icon}
+      {children}
+    </div>
+  );
+}
+
+const bareInputStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  border: "none",
+  background: "transparent",
+  outline: "none",
+  fontSize: "13.5px",
+  color: "var(--text)",
+  fontFamily: "inherit",
+};
+
 // ── Login form ─────────────────────────────────────────────────────
 
-function LoginForm({
-  login,
-}: {
-  login: ReturnType<typeof useAuth>["login"];
-}) {
+function LoginForm({ login }: { login: ReturnType<typeof useAuth>["login"] }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
+    setError("");
     setLoading(true);
     try {
       const result = await login({ email, password });
@@ -121,47 +186,84 @@ function LoginForm({
         toast.success("Амжилттай нэвтэрлээ");
         window.location.href = getDefaultPathForRole(result.role);
       } else {
-        toast.error(result.error || "Нэвтрэх амжилтгүй");
+        setError(result.error || "Нэвтрэх амжилтгүй");
       }
     } catch {
-      toast.error("Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.");
+      setError("Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Input
-          label="Имэйл"
-          type="email"
-          placeholder="email@bishrelt.mn"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          icon={<Mail className="w-4 h-4" />}
-          required
-        />
-        <Input
-          label="Нууц үг"
-          type="password"
-          placeholder="••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          icon={<Lock className="w-4 h-4" />}
-          required
-        />
-        <Button type="submit" loading={loading} className="w-full mt-1" size="lg">
+    <div style={{ animation: "floatUpSm .3s ease both" }}>
+      <h2 style={{ margin: "0 0 4px", fontSize: "22px", fontWeight: 800, letterSpacing: "-.5px" }}>
+        Тавтай морил
+      </h2>
+      <p style={{ margin: "0 0 22px", fontSize: "13px", color: "var(--text2)" }}>
+        Бүртгэлээрээ нэвтэрнэ үү
+      </p>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+      >
+        <div>
+          <label style={lblStyle}>Имэйл</label>
+          <IconField icon={<Mail className="w-4 h-4 shrink-0" style={{ color: "var(--text3)" }} strokeWidth={1.9} />}>
+            <input
+              type="email"
+              placeholder="email@bishrelt.mn"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={bareInputStyle}
+              required
+            />
+          </IconField>
+        </div>
+
+        <div>
+          <label style={lblStyle}>Нууц үг</label>
+          <IconField icon={<Lock className="w-4 h-4 shrink-0" style={{ color: "var(--text3)" }} strokeWidth={1.9} />}>
+            <input
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={bareInputStyle}
+              required
+            />
+          </IconField>
+        </div>
+
+        {error && (
+          <div style={errorBoxStyle}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--rose)" }} strokeWidth={2.2} />
+            <span style={{ fontSize: "12.5px", color: "var(--rose)", fontWeight: 600 }}>{error}</span>
+          </div>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "-4px" }}>
+          <span style={{ fontSize: "12px", color: "var(--text2)", cursor: "pointer" }}>
+            Нууц үг мартсан?
+          </span>
+        </div>
+
+        <AuthPrimaryButton type="submit" loading={loading}>
           Нэвтрэх
-        </Button>
+        </AuthPrimaryButton>
       </form>
-      <p className="text-center text-sm text-gray-500 mt-4">
+
+      <p style={{ textAlign: "center", fontSize: "13px", color: "var(--text2)", margin: "18px 0 0" }}>
         Бүртгэлгүй юу?{" "}
-        <Link href="/register" className="text-primary font-medium hover:underline">
+        <Link href="/register" style={{ color: "var(--primary2)", fontWeight: 600 }} className="hover:underline">
           Бүртгүүлэх
         </Link>
       </p>
-    </>
+    </div>
   );
 }
 
@@ -171,6 +273,7 @@ function PublicTicketForm() {
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [callTypes, setCallTypes] = useState<CallTypeOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [success, setSuccess] = useState<PublicTicketResponse | null>(null);
 
   const [form, setForm] = useState({
@@ -206,10 +309,10 @@ function PublicTicketForm() {
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.companyId) { toast.error("Компани сонгоно уу"); return; }
-    if (!form.callType) { toast.error("Дуудлагын төрөл сонгоно уу"); return; }
+  const handleSubmit = async () => {
+    setError("");
+    if (!form.companyId) { setError("Компани сонгоно уу"); return; }
+    if (!form.callType) { setError("Дуудлагын төрөл сонгоно уу"); return; }
 
     setLoading(true);
     const res = await api.post<PublicTicketResponse>("/tickets/public", {
@@ -226,124 +329,163 @@ function PublicTicketForm() {
     if (res.success && res.data) {
       setSuccess(res.data);
     } else {
-      toast.error(res.message || "Тикет үүсгэхэд алдаа гарлаа");
+      setError(res.message || "Тикет үүсгэхэд алдаа гарлаа");
     }
     setLoading(false);
   };
 
   if (success) {
     return (
-      <div className="text-center py-4">
-        <div className="flex justify-center mb-4">
-          <div className="w-14 h-14 rounded-full bg-green-50 border-2 border-green-200 flex items-center justify-center">
-            <CheckCircle2 className="w-7 h-7 text-green-500" />
-          </div>
+      <div style={{ textAlign: "center", padding: "8px 0 4px", animation: "floatUpSm .3s ease both" }}>
+        <div
+          style={{
+            width: "62px",
+            height: "62px",
+            margin: "0 auto 16px",
+            borderRadius: "50%",
+            background: "color-mix(in srgb,var(--ok) 14%,transparent)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            animation: "popIn .5s cubic-bezier(.2,.8,.2,1) both",
+          }}
+        >
+          <CheckCircle2 className="w-[30px] h-[30px]" style={{ color: "var(--ok)" }} strokeWidth={2.4} />
         </div>
-        <h3 className="text-lg font-semibold text-gray-900 mb-1">Тикет бүртгэгдлээ!</h3>
-        <p className="text-sm text-gray-500 mb-4">
-          Таны хүсэлт хүлээн авагдлаа. Манай инженер тантай холбоо барих болно.
+        <h3 style={{ margin: "0 0 6px", fontSize: "19px", fontWeight: 800, letterSpacing: "-.4px" }}>
+          Тикет бүртгэгдлээ!
+        </h3>
+        <p style={{ margin: "0 0 18px", fontSize: "13px", color: "var(--text2)", lineHeight: 1.55 }}>
+          Таны хүсэлт хүлээн авагдлаа. Манай инженер тантай удахгүй холбоо барина.
         </p>
-        <div className="bg-gray-50 rounded-xl p-4 text-left mb-5 border border-gray-100">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-xs text-gray-400">Тикетийн дугаар</span>
-            <span className="font-mono font-semibold text-primary text-sm">{success.ticketNumber}</span>
+        <div
+          style={{
+            background: "var(--surface2)",
+            border: "1px solid var(--hair)",
+            borderRadius: "15px",
+            padding: "15px 17px",
+            textAlign: "left",
+            marginBottom: "18px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "10px", borderBottom: "1px solid var(--hair2)" }}>
+            <span style={{ fontSize: "11.5px", color: "var(--text3)" }}>Тикетийн дугаар</span>
+            <span style={{ fontFamily: "ui-monospace,monospace", fontWeight: 700, color: "var(--primary2)", fontSize: "14px" }}>
+              {success.ticketNumber}
+            </span>
           </div>
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-xs text-gray-400">Гарчиг</span>
-            <span className="text-sm text-gray-700 max-w-[60%] text-right">{success.title}</span>
-          </div>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-gray-400">Компани</span>
-            <span className="text-sm text-gray-700">{success.companyName}</span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0 0" }}>
+            <span style={{ fontSize: "11.5px", color: "var(--text3)" }}>Гарчиг</span>
+            <span style={{ fontSize: "12.5px", color: "var(--text)", maxWidth: "60%", textAlign: "right" }}>
+              {success.title}
+            </span>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          className="w-full"
+        <button
+          type="button"
           onClick={() => {
             setSuccess(null);
             setForm({ companyId: "", callType: callTypes[0]?.value ?? "", fullName: "", position: "", phoneNumber: "", computerNumber: "", title: "", description: "" });
           }}
+          style={{
+            width: "100%",
+            height: "46px",
+            borderRadius: "14px",
+            border: "1px solid var(--hair)",
+            background: "var(--surface2)",
+            color: "var(--text)",
+            fontSize: "13.5px",
+            fontWeight: 600,
+            cursor: "pointer",
+            fontFamily: "inherit",
+          }}
         >
           Шинэ тикет үүсгэх
-        </Button>
+        </button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Select
-          label="Компани *"
-          options={[
-            { value: "", label: "Сонгох..." },
-            ...companies.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          value={form.companyId}
-          onChange={set("companyId")}
-          required
-        />
-        <Select
-          label="Дуудлагын төрөл *"
-          options={callTypes.map((ct) => ({ value: ct.value, label: ct.label }))}
-          value={form.callType}
-          onChange={set("callType")}
-          required
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Input
-          label="Овог нэр *"
-          placeholder="Бат-Эрдэнэ Болд"
-          value={form.fullName}
-          onChange={set("fullName")}
-          icon={<User className="w-4 h-4" />}
-          required
-        />
-        <Input
-          label="Утас *"
-          placeholder="+976 xxxxxxxx"
-          value={form.phoneNumber}
-          onChange={set("phoneNumber")}
-          icon={<Phone className="w-4 h-4" />}
-          required
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Input
-          label="Албан тушаал"
-          placeholder="Менежер..."
-          value={form.position}
-          onChange={set("position")}
-          icon={<Briefcase className="w-4 h-4" />}
-        />
-        <Input
-          label="Компьютерийн №"
-          placeholder="PC-001"
-          value={form.computerNumber}
-          onChange={set("computerNumber")}
-          icon={<Monitor className="w-4 h-4" />}
-        />
-      </div>
-      <Input
-        label="Гарчиг *"
-        placeholder="Асуудлыг товч тайлбарлана уу"
-        value={form.title}
-        onChange={set("title")}
-        required
-      />
-      <Textarea
-        label="Дэлгэрэнгүй тайлбар *"
-        placeholder="Асуудлыг дэлгэрэнгүй бичнэ үү..."
-        value={form.description}
-        onChange={set("description")}
-        rows={3}
-        required
-      />
-      <Button type="submit" loading={loading} className="w-full mt-1" size="lg">
-        Тикет илгээх
-      </Button>
-    </form>
+    <div style={{ animation: "floatUpSm .3s ease both" }}>
+      <h2 style={{ margin: "0 0 4px", fontSize: "22px", fontWeight: 800, letterSpacing: "-.5px" }}>
+        Тикет захиалах
+      </h2>
+      <p style={{ margin: "0 0 18px", fontSize: "13px", color: "var(--text2)" }}>
+        Бүртгэлгүйгээр дуудлага илгээх
+      </p>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+      >
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div>
+            <label style={lblStyle}>Компани <span style={{ color: "var(--rose)" }}>*</span></label>
+            <AuthSelect
+              value={form.companyId}
+              onChange={(v) => setForm((f) => ({ ...f, companyId: v }))}
+              options={companies.map((c) => ({ value: c.id, label: c.name }))}
+              placeholder="Сонгох..."
+            />
+          </div>
+          <div>
+            <label style={lblStyle}>Төрөл <span style={{ color: "var(--rose)" }}>*</span></label>
+            <AuthSelect
+              value={form.callType}
+              onChange={(v) => setForm((f) => ({ ...f, callType: v }))}
+              options={callTypes.map((ct) => ({ value: ct.value, label: ct.label }))}
+              placeholder="Сонгох..."
+            />
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div>
+            <label style={lblStyle}>Овог нэр <span style={{ color: "var(--rose)" }}>*</span></label>
+            <input value={form.fullName} onChange={set("fullName")} placeholder="Бат-Эрдэнэ" style={fieldStyle} required />
+          </div>
+          <div>
+            <label style={lblStyle}>Утас <span style={{ color: "var(--rose)" }}>*</span></label>
+            <input value={form.phoneNumber} onChange={set("phoneNumber")} placeholder="+976 ..." style={fieldStyle} required />
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div>
+            <label style={lblStyle}>Албан тушаал</label>
+            <input value={form.position} onChange={set("position")} placeholder="Менежер" style={fieldStyle} />
+          </div>
+          <div>
+            <label style={lblStyle}>Компьютер №</label>
+            <input value={form.computerNumber} onChange={set("computerNumber")} placeholder="PC-001" style={fieldStyle} />
+          </div>
+        </div>
+
+        <div>
+          <label style={lblStyle}>Гарчиг <span style={{ color: "var(--rose)" }}>*</span></label>
+          <input value={form.title} onChange={set("title")} placeholder="Асуудлыг товч бичнэ үү" style={fieldStyle} required />
+        </div>
+
+        <div>
+          <label style={lblStyle}>Дэлгэрэнгүй <span style={{ color: "var(--rose)" }}>*</span></label>
+          <textarea value={form.description} onChange={set("description")} placeholder="Асуудлыг дэлгэрэнгүй..." style={areaStyle} required />
+        </div>
+
+        {error && (
+          <div style={errorBoxStyle}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--rose)" }} strokeWidth={2.2} />
+            <span style={{ fontSize: "12.5px", color: "var(--rose)", fontWeight: 600 }}>{error}</span>
+          </div>
+        )}
+
+        <AuthPrimaryButton type="submit" loading={loading}>
+          Тикет илгээх
+        </AuthPrimaryButton>
+      </form>
+    </div>
   );
 }

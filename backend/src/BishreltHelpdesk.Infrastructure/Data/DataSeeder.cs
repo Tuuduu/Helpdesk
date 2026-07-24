@@ -56,6 +56,9 @@ public static class DataSeeder
             Id = Guid.NewGuid(),
             Name = "Бишрэлт Групп",
             Description = "Бишрэлт Групп ХХК",
+            Phone = "7700-1234",
+            Email = "help@bishrelt.mn",
+            Address = "Бишрэлт төв, УБ",
             IsActive = true
         };
 
@@ -92,7 +95,11 @@ public static class DataSeeder
             CompanyId = bishrelt.Id,
             Position = "Support Engineer",
             Role = UserRole.Admin,
-            IsActive = true
+            IsActive = true,
+            // Migration-ы backfill-тэй ижил: Admin анхнаасаа бүрэн эрхтэй эхэлнэ
+            CanAddComputers = true,
+            CanViewReports = true,
+            CanViewVendors = true
         };
 
         // Seed a regular user

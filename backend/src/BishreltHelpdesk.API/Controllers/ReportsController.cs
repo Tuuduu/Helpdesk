@@ -9,7 +9,7 @@ namespace BishreltHelpdesk.API.Controllers;
 
 [ApiController]
 [Route("api/reports")]
-[Authorize(Policy = Policies.AdminOrAbove)]
+[Authorize(Policy = Policies.CanViewReports)]
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;

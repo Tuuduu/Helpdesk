@@ -28,26 +28,30 @@ export function Card({
         <div className="flex items-start justify-between">
           <div className="space-y-1">
             {title && (
-              <p className="text-sm font-medium text-gray-500">{title}</p>
+              <p className="text-[12.5px] font-semibold text-[var(--text2)]">{title}</p>
             )}
-            <p className="text-2xl font-bold text-gray-900">{value}</p>
+            <p className="text-2xl font-bold tracking-[-0.5px] text-[var(--text)]">{value}</p>
             {trend && (
               <p
-                className={cn(
-                  "text-xs font-medium",
-                  trend.value >= 0 ? "text-green-600" : "text-red-600"
-                )}
+                className="text-xs font-semibold"
+                style={{ color: trend.value >= 0 ? "var(--ok)" : "var(--rose)" }}
               >
                 {trend.value >= 0 ? "+" : ""}
                 {trend.value}% {trend.label}
               </p>
             )}
             {subtitle && (
-              <p className="text-xs text-gray-400">{subtitle}</p>
+              <p className="text-xs text-[var(--text3)]">{subtitle}</p>
             )}
           </div>
           {icon && (
-            <div className="p-2.5 rounded-glass-sm bg-primary-50 text-primary">
+            <div
+              className="p-2.5 rounded-xl"
+              style={{
+                background: "color-mix(in srgb, var(--primary2) 12%, transparent)",
+                color: "var(--primary2)",
+              }}
+            >
               {icon}
             </div>
           )}

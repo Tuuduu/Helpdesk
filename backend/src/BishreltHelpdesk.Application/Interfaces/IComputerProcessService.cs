@@ -14,6 +14,8 @@ public interface IComputerProcessService
     Task<ProcessRequestResponse> ApproveCurrentStepAsync(Guid id, ProcessActionRequest request);
     Task<ProcessRequestResponse> RejectCurrentStepAsync(Guid id, ProcessActionRequest request);
     Task<List<ProcessRequestListItem>> GetMyPendingApprovalsAsync(WorkflowType type);
+    /// <summary>Тухайн төрлийн бүх хүсэлт (түүх) — рольд тохирсон хамрах хүрээгээр</summary>
+    Task<List<ProcessRequestListItem>> GetListAsync(WorkflowType type);
     Task<List<ProcessRequestListItem>> GetByComputerAsync(Guid computerId, WorkflowType? type = null);
     Task<List<ProcessHistoryItem>> GetHistoryAsync(Guid computerId, WorkflowType? type = null);
 }

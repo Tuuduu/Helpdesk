@@ -31,7 +31,7 @@ public class ComputersController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Policy = Policies.AdminOrAbove)]
+    [Authorize(Policy = Policies.AssetViewers)]
     public async Task<IActionResult> GetList([FromQuery] ComputerFilterRequest filter)
     {
         var result = await _computerService.GetListAsync(filter);
@@ -61,7 +61,7 @@ public class ComputersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = Policies.AdminOrAbove)]
+    [Authorize(Policy = Policies.CanAddComputers)]
     public async Task<IActionResult> Create([FromBody] CreateComputerRequest request)
     {
         var result = await _computerService.CreateAsync(request);
@@ -85,8 +85,10 @@ public class ComputersController : ControllerBase
         return Ok(ApiResponse.Ok("Компьютер устгагдлаа"));
     }
 
+    // Бүртгэх эрхтэй хэн боловч зураг хавсаргаж чадна (бүртгэлийн урсгалын нэг хэсэг);
+    // зураг устгах нь засварын үйлдэл тул SuperAdminOnly хэвээр.
     [HttpPost("{id:guid}/images")]
-    [Authorize(Policy = Policies.SuperAdminOnly)]
+    [Authorize(Policy = Policies.CanAddComputers)]
     [RequestSizeLimit(MaxImageUploadBytes)]
     public async Task<IActionResult> UploadImage(Guid id, [FromForm] IFormFile file, [FromForm] bool isPrimary = false)
     {
@@ -109,11 +111,20 @@ public class ComputersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/transfer-history")]
-    [Authorize(Policy = Policies.AdminOrAbove)]
+    [Authorize(Policy = Policies.AssetViewers)]
     public async Task<IActionResult> GetTransferHistory(Guid id)
     {
         var result = await _transferService.GetHistoryAsync(id);
         return Ok(ApiResponse<List<TransferHistoryItem>>.Ok(result));
+    }
+
+    /// <summary>Нөөц дансны хөдөлгөөний түүх (орсон/гарсан)</summary>
+    [HttpGet("reserve/history")]
+    [Authorize(Policy = Policies.AssetViewers)]
+    public async Task<IActionResult> GetReserveHistory()
+    {
+        var result = await _transferService.GetReserveHistoryAsync();
+        return Ok(ApiResponse<List<ReserveHistoryItem>>.Ok(result));
     }
 
     /// <summary>
@@ -138,7 +149,7 @@ public class ComputersController : ControllerBase
     }
 
     [HttpGet("report/preview")]
-    [Authorize(Policy = Policies.AdminOrAbove)]
+    [Authorize(Policy = Policies.CanViewReports)]
     public async Task<IActionResult> GetReportPreview([FromQuery] ComputerReportFilterRequest filter)
     {
         var result = await _computerService.GetReportAsync(filter);
@@ -146,7 +157,7 @@ public class ComputersController : ControllerBase
     }
 
     [HttpGet("report/export")]
-    [Authorize(Policy = Policies.AdminOrAbove)]
+    [Authorize(Policy = Policies.CanViewReports)]
     public async Task<IActionResult> ExportReport([FromQuery] ComputerReportFilterRequest filter)
     {
         var bytes = await _computerService.ExportReportAsync(filter);

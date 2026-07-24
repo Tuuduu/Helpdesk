@@ -3,41 +3,161 @@
 @tailwind utilities;
 
 @layer base {
+  /* ══════════ Design tokens (Helpdesk.dc design) ══════════ */
   :root {
-    --glass-bg: rgba(255, 255, 255, 0.65);
-    --glass-bg-hover: rgba(255, 255, 255, 0.80);
-    --glass-bg-elevated: rgba(255, 255, 255, 0.80);
-    --glass-bg-subtle: rgba(255, 255, 255, 0.40);
-    --glass-border: rgba(255, 255, 255, 0.30);
-    --glass-border-strong: rgba(255, 255, 255, 0.50);
+    --bg1: #e9ebf3;
+    --bg2: #f4f1f9;
+    --bg3: #eef2f8;
+    --surface: rgba(255, 255, 255, 0.72);
+    --surface2: rgba(255, 255, 255, 0.5);
+    --surface3: rgba(255, 255, 255, 0.88);
+    --glass-hi: rgba(255, 255, 255, 0.8);
+    --hair: rgba(22, 24, 55, 0.1);
+    --hair2: rgba(22, 24, 55, 0.06);
+    --text: #181a2e;
+    --text2: #585c74;
+    --text3: #9094aa;
+    --primary: #2d2c70;
+    --primary2: #4a47b8;
+    --primary-rgb: 45 44 112;
+    --primary2-rgb: 74 71 184;
+    --on-primary: #fff;
+    --ring: rgba(45, 44, 112, 0.16);
+    --ok: #1f9d57;
+    --warn: #c5891b;
+    --violet: #7b5cff;
+    --mut: #8b8fa6;
+    --teal: #0f9aa6;
+    --rose: #e0526a;
+    --blue: #2f7df6;
+    --shadow: 0 14px 40px -18px rgba(28, 28, 70, 0.28);
+    --shadow-lg: 0 30px 70px -28px rgba(28, 28, 70, 0.42);
+    --sidebar: #23224f;
+    --sidebar2: #1a1940;
 
-    --sidebar-bg: rgba(45, 44, 112, 0.97);
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-item-hover: rgba(255, 255, 255, 0.08);
-    --sidebar-item-active: rgba(255, 255, 255, 0.14);
+    /* ── Legacy aliases (existing components) ── */
+    --glass-bg: var(--surface);
+    --glass-bg-hover: var(--surface3);
+    --glass-bg-elevated: var(--surface3);
+    --glass-bg-subtle: var(--surface2);
+    --glass-border: var(--hair);
+    --glass-border-strong: var(--glass-hi);
 
-    --body-bg: #f0f1f5;
-    --body-color: #1a1a2e;
+    --sidebar-bg: var(--sidebar);
+    --sidebar-border: rgba(255, 255, 255, 0.06);
+    --sidebar-item-hover: rgba(255, 255, 255, 0.06);
+    --sidebar-item-active: rgba(255, 255, 255, 0.1);
+
+    --body-bg: var(--bg1);
+    --body-color: var(--text);
     --shimmer-color: rgba(255, 255, 255, 0.18);
   }
 
-  /* ── Dark mode variables ── */
+  /* ── Dark theme ── */
   .dark {
-    --glass-bg: rgba(18, 18, 48, 0.72);
-    --glass-bg-hover: rgba(22, 22, 58, 0.88);
-    --glass-bg-elevated: rgba(20, 20, 55, 0.88);
-    --glass-bg-subtle: rgba(14, 14, 38, 0.55);
-    --glass-border: rgba(255, 255, 255, 0.07);
-    --glass-border-strong: rgba(255, 255, 255, 0.12);
+    --bg1: #08081c;
+    --bg2: #0e0d28;
+    --bg3: #0a0a20;
+    --surface: rgba(32, 33, 68, 0.55);
+    --surface2: rgba(255, 255, 255, 0.045);
+    --surface3: rgba(38, 39, 80, 0.72);
+    --glass-hi: rgba(255, 255, 255, 0.1);
+    --hair: rgba(255, 255, 255, 0.09);
+    --hair2: rgba(255, 255, 255, 0.05);
+    --text: #eceefc;
+    --text2: #a7accb;
+    --text3: #73768f;
+    --primary: #8b87ff;
+    --primary2: #a6a3ff;
+    --primary-rgb: 139 135 255;
+    --primary2-rgb: 166 163 255;
+    --on-primary: #0b0b22;
+    --ring: rgba(139, 135, 255, 0.22);
+    --ok: #34c97b;
+    --warn: #e0a93b;
+    --violet: #9d86ff;
+    --mut: #888ca6;
+    --teal: #2bc4d2;
+    --rose: #ff6b85;
+    --blue: #5b9bff;
+    --shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 34px 80px -30px rgba(0, 0, 0, 0.72);
+    --sidebar: #0c0b26;
+    --sidebar2: #08071e;
 
-    --sidebar-bg: rgba(8, 8, 24, 0.98);
-    --sidebar-border: rgba(255, 255, 255, 0.05);
-    --sidebar-item-hover: rgba(255, 255, 255, 0.06);
-    --sidebar-item-active: rgba(255, 255, 255, 0.11);
-
-    --body-bg: #0c0c24;
-    --body-color: #e2e4f0;
     --shimmer-color: rgba(255, 255, 255, 0.06);
+  }
+
+  /* ── Accent variants ── */
+  [data-accent="blue"] {
+    --primary: #2f7df6;
+    --primary2: #5b9bff;
+    --primary-rgb: 47 125 246;
+    --primary2-rgb: 91 155 255;
+    --on-primary: #fff;
+    --ring: rgba(47, 125, 246, 0.18);
+  }
+  [data-accent="violet"] {
+    --primary: #7b5cff;
+    --primary2: #9d86ff;
+    --primary-rgb: 123 92 255;
+    --primary2-rgb: 157 134 255;
+    --on-primary: #fff;
+    --ring: rgba(123, 92, 255, 0.18);
+  }
+  .dark[data-accent="blue"] {
+    --primary: #5b9bff;
+    --primary2: #82b4ff;
+    --primary-rgb: 91 155 255;
+    --primary2-rgb: 130 180 255;
+    --on-primary: #0b0b22;
+  }
+  .dark[data-accent="violet"] {
+    --primary: #9d86ff;
+    --primary2: #b7a6ff;
+    --primary-rgb: 157 134 255;
+    --primary2-rgb: 183 166 255;
+    --on-primary: #0b0b22;
+  }
+
+  /* ── Auth page (Auth.dc design) — scoped token overrides ── */
+  /* Зөвхөн нэвтрэх/бүртгүүлэх хуудсанд үйлчилнэ; апп-ын бусад хэсэгт нөлөөлөхгүй */
+  .auth-page {
+    --surface2: rgba(255, 255, 255, 0.55);
+    --surface3: #ffffff;
+    --glass-hi: rgba(255, 255, 255, 0.9);
+    --hair: rgba(22, 24, 55, 0.12);
+    --hair2: rgba(22, 24, 55, 0.06);
+    --ring: rgba(74, 71, 184, 0.22);
+    --card: #ffffff;
+    --shadow-lg: 0 50px 110px -40px rgba(8, 6, 40, 0.7);
+    --hero1: #211f4d;
+    --hero2: #13112f;
+    --hero3: #1c1840;
+  }
+  .dark .auth-page {
+    --surface2: rgba(255, 255, 255, 0.05);
+    --surface3: #1a1937;
+    --glass-hi: rgba(255, 255, 255, 0.12);
+    --hair: rgba(255, 255, 255, 0.1);
+    --hair2: rgba(255, 255, 255, 0.05);
+    --ring: rgba(139, 135, 255, 0.26);
+    --card: #15142e;
+    --shadow-lg: 0 50px 110px -40px rgba(0, 0, 0, 0.9);
+    --hero1: #0c0a24;
+    --hero2: #070617;
+    --hero3: #0a0820;
+  }
+  /* Дизайны focus ring (inline border-ийг дарахын тулд !important) */
+  .auth-page input:focus,
+  .auth-page textarea:focus,
+  .auth-page select:focus,
+  .auth-page .auth-field-wrap:focus-within {
+    border-color: var(--primary2) !important;
+    box-shadow: 0 0 0 4px var(--ring) !important;
+  }
+  .auth-page .auth-field-wrap:focus-within > svg {
+    stroke: var(--primary2);
   }
 
   * {
@@ -50,35 +170,141 @@
 
   body {
     font-family: "Inter", system-ui, -apple-system, sans-serif;
-    color: var(--body-color);
-    background: var(--body-bg);
+    color: var(--text);
+    background: radial-gradient(135% 120% at 8% -8%, var(--bg2), var(--bg1) 52%, var(--bg3));
+    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 300ms ease, color 300ms ease;
   }
 }
 
-/* ── Keyframes ── */
+/* ══════════ Keyframes (design) ══════════ */
+@keyframes floatUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatUpSm {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes sheen {
+  0% { transform: translateX(-130%) skewX(-12deg); }
+  55%, 100% { transform: translateX(240%) skewX(-12deg); }
+}
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+/* Auth primary товчны зөөлөн "амьсгалах" glow (гялбааны оронд) */
+@keyframes softGlow {
+  0%, 100% { box-shadow: 0 14px 30px -14px var(--primary); }
+  50% { box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--primary2) 70%, var(--primary)); }
+}
+/* Auth дэвсгэрийн торон намуухан диагональ хөдөлгөөн */
+@keyframes gridDrift {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 54px 54px, 54px 54px; }
+}
+/* Торны намуухан "амьсгал" (гэрэлтэлт нэмэгдэж/буурах) */
+@keyframes gridBreathe {
+  0%, 100% { opacity: 0.32; }
+  50% { opacity: 0.55; }
+}
+
+/* Хөдөлгөөн багасгах тохиргоотой хэрэглэгчид дэвсгэрийн тасралтгүй
+   animation-ыг зогсооно (grid-д base opacity: 0.4 inline-аар өгсөн). */
+@media (prefers-reduced-motion: reduce) {
+  .app-anim-bg {
+    animation: none !important;
+  }
+}
+@keyframes marqueeX {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.85); }
+  60% { transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes growBar {
+  from { transform: scaleY(0.02); }
+  to   { transform: scaleY(1); }
+}
+@keyframes growBarX {
+  from { transform: scaleX(0.02); }
+  to   { transform: scaleX(1); }
+}
+@keyframes drawCheck {
+  from { stroke-dashoffset: 30; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes ringPulse {
+  0% { box-shadow: 0 0 0 0 var(--ring); }
+  70% { box-shadow: 0 0 0 12px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+@keyframes bellShake {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(13deg); }
+  30% { transform: rotate(-11deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+@keyframes dropFade {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes spinHalf {
+  from { transform: rotate(-90deg) scale(0.6); opacity: 0.4; }
+  to   { transform: rotate(0) scale(1); opacity: 1; }
+}
+@keyframes avatarPop {
+  0%, 86%, 100% { transform: rotate(0) scale(1); }
+  90% { transform: rotate(-7deg) scale(1.09); }
+  94% { transform: rotate(6deg) scale(1.09); }
+  98% { transform: rotate(0) scale(1); }
+}
+/* Sidebar nav item cascade entrance */
+@keyframes navItemIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: none; }
+}
+/* Sidebar active indicator (зүүн бар) — босоо тэнхлэгээр томроод орж ирнэ */
+@keyframes indicatorIn {
+  from { opacity: 0; transform: translateY(-50%) scaleY(0); }
+  to   { opacity: 1; transform: translateY(-50%) scaleY(1); }
+}
+
+/* ── Legacy keyframes ── */
 @keyframes shimmer-sweep {
   0%   { background-position: 200% 0; }
   50%  { background-position: -100% 0; }
   100% { background-position: 200% 0; }
 }
 
-@keyframes glass-pulse {
-  0%, 100% { box-shadow: 0 8px 32px rgba(45, 44, 112, 0.06); }
-  50%       { box-shadow: 0 12px 40px rgba(45, 44, 112, 0.12); }
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
-@keyframes gradient-border {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+.animate-fade-in {
+  animation: fade-in 350ms ease-out both;
 }
-
-@keyframes float-up {
-  0%   { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
+.animate-float-up {
+  animation: floatUp 450ms ease both;
 }
 
 /* ── Marquee edge fade (transparent at edges, background-agnostic) ── */
@@ -99,98 +325,43 @@
   );
 }
 
-@keyframes fade-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in {
-  animation: fade-in 350ms ease-out both;
-}
-
 @layer components {
-  /* ── Glass Surfaces ── */
+  /* ══════════ Glass Surfaces (design: surface + hair + inset highlight) ══════════ */
   .glass {
     position: relative;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    box-shadow: 0 8px 32px rgba(45, 44, 112, 0.06);
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    border: 1px solid var(--hair);
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow);
     transition: background 300ms ease, border-color 300ms ease, box-shadow 200ms ease;
-    animation: float-up 250ms ease-out both;
-  }
-
-  /* Shimmer via background-position — no overflow:hidden needed */
-  .glass::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(
-      105deg,
-      transparent 25%,
-      var(--shimmer-color) 50%,
-      transparent 75%
-    );
-    background-size: 300% 100%;
-    animation: shimmer-sweep 6s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .glass > * {
-    position: relative;
-    z-index: 1;
+    animation: floatUpSm 250ms ease-out both;
   }
 
   .glass-elevated {
     position: relative;
-    background: var(--glass-bg-elevated);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid var(--glass-border-strong);
-    border-radius: 20px;
-    box-shadow: 0 16px 48px rgba(45, 44, 112, 0.10);
+    background: var(--surface3);
+    backdrop-filter: blur(28px) saturate(1.5);
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    border: 1px solid var(--glass-hi);
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg);
     transition: background 300ms ease, border-color 300ms ease;
-    animation: float-up 300ms ease-out both;
-  }
-
-  .glass-elevated::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(
-      105deg,
-      transparent 25%,
-      var(--shimmer-color) 50%,
-      transparent 75%
-    );
-    background-size: 300% 100%;
-    animation: shimmer-sweep 8s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .glass-elevated > * {
-    position: relative;
-    z-index: 1;
+    animation: dropFade 200ms ease both;
   }
 
   .glass-subtle {
-    background: var(--glass-bg-subtle);
+    background: var(--surface2);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid var(--hair);
     border-radius: 12px;
     transition: background 300ms ease;
   }
 
   .glass-dark {
-    background: var(--sidebar-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: linear-gradient(180deg, var(--sidebar), var(--sidebar2));
     transition: background 300ms ease;
   }
 
@@ -199,15 +370,27 @@
     transition: all 200ms ease;
   }
   .glass-hover:hover {
-    background: var(--glass-bg-hover);
-    box-shadow: 0 12px 40px rgba(45, 44, 112, 0.08);
+    background: var(--surface3);
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-lg);
+    transform: translateY(-2px);
+  }
+
+  /* ── Primary gradient button surface (design) ── */
+  .btn-primary-grad {
+    background: linear-gradient(135deg, var(--primary), var(--primary2));
+    color: var(--on-primary);
+    box-shadow: 0 8px 18px -8px var(--primary);
+    transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  }
+  .btn-primary-grad:hover:not(:disabled) {
+    filter: brightness(1.08);
     transform: translateY(-1px);
   }
 
   /* ── Input Glass Style ── */
   .input-glass {
-    background: rgba(255, 255, 255, 0.50);
-    border: 1px solid rgba(200, 200, 220, 0.30);
+    background: var(--surface2);
+    border: 1px solid var(--hair);
     border-radius: 12px;
     padding: 0.625rem 0.875rem;
     font-size: 0.875rem;
@@ -215,92 +398,107 @@
     width: 100%;
     transition: all 200ms ease;
     outline: none;
-    color: var(--body-color);
-  }
-
-  .dark .input-glass {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.10);
-    color: #e2e4f0;
+    color: var(--text);
+    font-family: inherit;
   }
 
   .input-glass::placeholder {
-    color: #9ca3af;
+    color: var(--text3);
   }
   .input-glass:focus {
-    background: rgba(255, 255, 255, 0.80);
-    border-color: #2d2c70;
-    box-shadow: 0 0 0 3px rgba(45, 44, 112, 0.10);
-  }
-  .dark .input-glass:focus {
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(130, 130, 220, 0.60);
-    box-shadow: 0 0 0 3px rgba(130, 130, 220, 0.15);
+    background: var(--surface3);
+    border-color: var(--primary2);
+    box-shadow: 0 0 0 3px var(--ring);
   }
   .input-glass.input-error {
-    border-color: #ef4444;
+    border-color: var(--rose);
   }
   .input-glass.input-error:focus {
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.10);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--rose) 14%, transparent);
   }
 
   /* ── Scrollbar ── */
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
   }
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(45, 44, 112, 0.15);
+    background: var(--hair);
     border-radius: 3px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: rgba(45, 44, 112, 0.25);
+    background: var(--mut);
   }
 
-  /* ── Sidebar Items ── */
+  /* ── Sidebar Items (design: indicator + soft hover + cascade entrance) ── */
   .sidebar-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.625rem 1rem;
-    border-radius: 10px;
-    color: rgba(255, 255, 255, 0.65);
-    font-size: 0.875rem;
+    gap: 0.688rem;
+    padding: 0.563rem 0.75rem;
+    border-radius: 11px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.813rem;
     font-weight: 500;
-    transition: all 150ms ease;
+    transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
     cursor: pointer;
     text-decoration: none;
+    /* Ачаалахад cascade орж ирнэ (delay-г inline-аар өгнө). backwards →
+       дуусмагц энгийн төлөв рүү буцаж, hover-ийн transform ажиллана */
+    animation: navItemIn 360ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
   .sidebar-item:hover {
-    background: var(--sidebar-item-hover);
-    color: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.92);
+    transform: translateX(2px);
   }
+  /* Идэвхтэй item — дизайны дагуу дүүрэн градиент pill */
   .sidebar-item.active {
-    background: var(--sidebar-item-active);
+    background: linear-gradient(135deg, var(--primary), var(--primary2));
     color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 8px 20px -8px var(--primary),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .sidebar-item.active:hover {
+    background: linear-gradient(135deg, var(--primary), var(--primary2));
+    filter: brightness(1.06);
+    transform: none;
   }
 
-  /* ── Dark mode text overrides ── */
-  .dark .text-gray-900 { color: #f0f1f8 !important; }
-  .dark .text-gray-800 { color: #e2e4f0 !important; }
-  .dark .text-gray-700 { color: #c8cce0 !important; }
-  .dark .text-gray-600 { color: #a8adc8 !important; }
-  .dark .text-gray-500 { color: #8890b0 !important; }
-  .dark .text-gray-400 { color: #6870a0 !important; }
+  /* ── Sidebar section label ── */
+  .sidebar-section-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.32);
+    padding: 14px 12px 6px;
+  }
 
-  .dark .border-gray-100 { border-color: rgba(255,255,255,0.07) !important; }
-  .dark .border-gray-200 { border-color: rgba(255,255,255,0.10) !important; }
+  /* ── Dark mode text overrides (legacy pages, Phase 3-д цэвэрлэгдэнэ) ── */
+  .dark .text-gray-900 { color: #eceefc !important; }
+  .dark .text-gray-800 { color: #dfe2f5 !important; }
+  .dark .text-gray-700 { color: #c3c7e0 !important; }
+  .dark .text-gray-600 { color: #a7accb !important; }
+  .dark .text-gray-500 { color: #8a8fae !important; }
+  .dark .text-gray-400 { color: #73768f !important; }
 
-  .dark .bg-gray-50  { background: rgba(255,255,255,0.04) !important; }
+  .dark .border-gray-100 { border-color: rgba(255,255,255,0.05) !important; }
+  .dark .border-gray-200 { border-color: rgba(255,255,255,0.09) !important; }
+
+  .dark .bg-gray-50  { background: rgba(255,255,255,0.045) !important; }
   .dark .bg-gray-100 { background: rgba(255,255,255,0.07) !important; }
   .dark .bg-white    { background: rgba(255,255,255,0.06) !important; }
 
   .dark select,
   .dark textarea {
     background: rgba(255, 255, 255, 0.06);
-    color: #e2e4f0;
-    border-color: rgba(255, 255, 255, 0.10);
+    color: var(--text);
+    border-color: var(--hair);
   }
 }

@@ -26,6 +26,10 @@ export interface AuthUser {
   computerNumber?: string;
   avatarUrl?: string;
   isGlobalApprover?: boolean;
+  /** SuperAdmin-аас олгодог нэмэлт эрхүүд (Admin/Accountant/HRManager) */
+  canAddComputers?: boolean;
+  canViewReports?: boolean;
+  canViewVendors?: boolean;
 }
 
 export interface RefreshTokenRequest {

@@ -27,6 +27,8 @@ export interface TicketListItem {
   id: string;
   ticketNumber: string;
   title: string;
+  /** Жагсаалтын мөрөнд гарчгийн ард харагдах тайлбар (дизайн) */
+  description: string;
   companyName: string;
   fullName: string;
   status: TicketStatus;
@@ -37,12 +39,13 @@ export interface TicketListItem {
 
 export interface TicketResponse extends TicketListItem {
   callType: string;
-  description: string;
   phoneNumber: string;
   position?: string;
   department?: string;
   computerNumber?: string;
   isGuest: boolean;
+  /** Тикет үүсгэсэн хэрэглэгчийн id — үнэлгээ өгөх эрхийг тодорхойлно */
+  requestedById?: string;
   assignedToId?: string;
   closedByName?: string;
   closedAt?: string;

@@ -13,20 +13,20 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<string, string> = {
-  primary:
-    "bg-primary text-white hover:bg-primary-600 active:bg-primary-700 shadow-sm",
+  // Дизайн: gradient primary товч
+  primary: "btn-primary-grad font-bold",
   secondary:
-    "bg-white/50 text-primary border border-primary/20 hover:bg-white/70 active:bg-white/90",
+    "bg-[var(--surface2)] text-[var(--text2)] border border-[var(--hair)] hover:bg-[var(--surface3)] hover:text-[var(--text)]",
   ghost:
-    "bg-transparent text-gray-600 hover:bg-gray-100 active:bg-gray-200",
+    "bg-transparent text-[var(--text2)] hover:bg-[var(--surface2)] hover:text-[var(--text)]",
   danger:
-    "bg-red-500 text-white hover:bg-red-600 active:bg-red-700 shadow-sm",
+    "bg-[var(--rose)] text-white hover:brightness-110 shadow-sm",
 };
 
 const sizeClasses: Record<string, string> = {
-  sm: "px-3 py-1.5 text-xs rounded-lg gap-1.5",
-  md: "px-4 py-2 text-sm rounded-xl gap-2",
-  lg: "px-6 py-2.5 text-base rounded-xl gap-2.5",
+  sm: "px-3 py-1.5 text-xs rounded-[9px] gap-1.5",
+  md: "px-4 py-2 text-[13px] rounded-[11px] gap-2",
+  lg: "px-6 py-2.5 text-[15px] rounded-xl gap-2.5",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

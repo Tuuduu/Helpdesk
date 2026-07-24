@@ -12,6 +12,7 @@ import type { AuthUser, LoginRequest } from "@/types/auth";
 import type { UserRole } from "@/lib/constants";
 import { loginUser, logoutUser, getProfile, hasRefreshToken } from "@/lib/auth";
 import { setAccessToken } from "@/lib/api";
+import { stopRealtime } from "@/lib/realtime";
 
 function clearAuthCookie() {
   document.cookie = "has-auth=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    await stopRealtime();
     await logoutUser();
     setUser(null);
   };
@@ -103,15 +105,21 @@ export function useAuth() {
 
   const { user } = context;
 
+  const isSuperAdmin = user?.role === "SuperAdmin";
+
   return {
     ...context,
     role: (user?.role ?? null) as UserRole | null,
-    isSuperAdmin: user?.role === "SuperAdmin",
+    isSuperAdmin,
     isAdmin: user?.role === "Admin",
     isAdminOrAbove: user?.role === "SuperAdmin" || user?.role === "Admin",
     isUser: user?.role === "User",
     isITStorekeeper: user?.role === "ITStorekeeper",
     isStorekeeperOrAbove:
       user?.role === "SuperAdmin" || user?.role === "ITStorekeeper",
+    // SuperAdmin-аас олгодог хэрэглэгч бүрийн эрхүүд (SuperAdmin үргэлж бүрэн эрхтэй)
+    canAddComputers: isSuperAdmin || !!user?.canAddComputers,
+    canViewReports: isSuperAdmin || !!user?.canViewReports,
+    canViewVendors: isSuperAdmin || !!user?.canViewVendors,
   };
 }

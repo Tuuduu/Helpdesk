@@ -4,15 +4,15 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import { CALL_TYPE_LABELS, TICKET_PRIORITY_LABELS, TICKET_PRIORITY_COLORS, type TicketPriority } from "@/lib/constants";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { CALL_TYPE_LABELS, TICKET_PRIORITY_LABELS, type TicketPriority } from "@/lib/constants";
 import {
   GlassPanel,
   Button,
   Input,
-  Select,
+  SelectMenu,
   Textarea,
 } from "@/components/ui";
+import { User, Ticket, Plus, Check } from "lucide-react";
 import type { CreateTicketRequest } from "@/types/ticket";
 import type { TicketResponse } from "@/types/ticket";
 import type { ComputerListItem } from "@/types/computer";
@@ -32,8 +32,15 @@ interface CallTypeOption {
 interface DepartmentOption {
   id: string;
   name: string;
-  companyId: string;
 }
+
+/** Зэрэглэл → semantic token өнгө (theme дагадаг) */
+const PRIORITY_TOKENS: Record<TicketPriority, string> = {
+  Low: "var(--mut)",
+  Medium: "var(--blue)",
+  High: "var(--warn)",
+  Urgent: "var(--rose)",
+};
 
 export default function TicketCreatePage() {
   const router = useRouter();
@@ -104,19 +111,12 @@ export default function TicketCreatePage() {
     }
   }, [isGuest, user]);
 
-  // Компани солигдоход тухайн компанийн хэлтсүүдийг ачаална
+  // Хэлтэс нийт компанид нийтлэг тул нэг удаа ачаална
   useEffect(() => {
-    if (!companyId) {
-      setDepartments([]);
-      return;
-    }
-    api
-      .get<DepartmentOption[]>("/departments", { companyId })
-      .then((res) => {
-        if (res.success && res.data) setDepartments(res.data);
-        else setDepartments([]);
-      });
-  }, [companyId]);
+    api.get<DepartmentOption[]>("/departments").then((res) => {
+      if (res.success && res.data) setDepartments(res.data);
+    });
+  }, []);
 
   // Хэрэглэгчийн бүртгэлтэй компьютер байвал domain name-ыг "Компьютерийн дугаар"-т
   // автомат бөглөнө (зочин биш үед).
@@ -163,89 +163,126 @@ export default function TicketCreatePage() {
     setLoading(false);
   };
 
-  return (
-    <>
-      <PageHeader
-        title="Тикет үүсгэх"
-        description="Шинэ тикет бүртгэх"
-      />
+  const priorityToken =
+    PRIORITY_TOKENS[autoPriority as TicketPriority] ?? "var(--mut)";
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Requester info */}
-          <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+  return (
+    <form onSubmit={handleSubmit} className="animate-float-up">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* Requester info */}
+        <GlassPanel>
+          <div className="flex items-center gap-[9px] mb-[18px]">
+            <div
+              className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center shrink-0"
+              style={{
+                background: "color-mix(in srgb, var(--primary) 13%, transparent)",
+                color: "var(--primary2)",
+              }}
+            >
+              <User className="w-4 h-4" strokeWidth={1.9} />
+            </div>
+            <h3 className="text-[14.5px] font-bold text-[var(--text)]">
               Хүсэлт гаргагчийн мэдээлэл
             </h3>
+          </div>
 
-            <div className="space-y-4">
-              {/* Guest toggle */}
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isGuest}
-                  onChange={(e) => setIsGuest(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary"
-                />
-                <span className="text-sm text-gray-700">
-                  Зочин хэрэглэгч (бүртгэлгүй)
-                </span>
-              </label>
+          {/* Guest toggle */}
+          <button
+            type="button"
+            onClick={() => setIsGuest(!isGuest)}
+            className="flex items-center gap-[11px] w-full px-[13px] py-[11px] rounded-[13px] bg-[var(--surface2)] border border-[var(--hair)] cursor-pointer mb-4 transition-all hover:bg-[var(--surface3)]"
+          >
+            <span
+              className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-all"
+              style={
+                isGuest
+                  ? {
+                      background:
+                        "linear-gradient(135deg, var(--primary), var(--primary2))",
+                      color: "var(--on-primary)",
+                    }
+                  : {
+                      background: "var(--surface)",
+                      border: "1px solid var(--hair2)",
+                    }
+              }
+            >
+              {isGuest && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
+            </span>
+            <span className="text-left flex-1">
+              <span className="block text-[13px] font-semibold text-[var(--text)]">
+                Зочин хэрэглэгч
+              </span>
+              <span className="block text-[11px] text-[var(--text3)]">
+                Системд бүртгэлгүй хүний өмнөөс үүсгэх
+              </span>
+            </span>
+          </button>
 
-              <div>
-                <Select
-                  label="Дуудлагын төрөл"
-                  options={callTypeOptions}
-                  value={callType}
-                  onChange={(e) => {
-                    setCallType(e.target.value);
-                    const selected = callTypeOptions.find((o) => o.value === e.target.value);
-                    if (selected) setAutoPriority(selected.defaultPriority);
-                  }}
-                  required
-                />
-                {autoPriority && (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-500">
-                    Анхдагч зэрэглэл:
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${TICKET_PRIORITY_COLORS[autoPriority as TicketPriority] ?? ""}`}>
-                      {TICKET_PRIORITY_LABELS[autoPriority as TicketPriority] ?? autoPriority}
-                    </span>
-                  </p>
-                )}
-              </div>
-
-              {companies.length > 0 && (
-                <Select
-                  label="Компани"
-                  options={companies.map((c) => ({
-                    value: c.id,
-                    label: c.name,
-                  }))}
-                  value={companyId}
-                  onChange={(e) => setCompanyId(e.target.value)}
-                  placeholder="Компани сонгох"
-                  required
-                />
-              )}
-
-              {/* If no companies loaded, show hidden input for companyId */}
-              {companies.length === 0 && companyId && (
-                <input type="hidden" value={companyId} />
-              )}
-
-              <Input
-                label="Овог нэр"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+          <div className="flex flex-col gap-[13px]">
+            <div>
+              <SelectMenu
+                label="Дуудлагын төрөл"
+                options={callTypeOptions}
+                value={callType}
+                onChange={(v) => {
+                  setCallType(v);
+                  const selected = callTypeOptions.find((o) => o.value === v);
+                  if (selected) setAutoPriority(selected.defaultPriority);
+                }}
                 required
               />
+              {autoPriority && (
+                <p className="mt-2 flex items-center gap-[7px] text-[11.5px] text-[var(--text3)]">
+                  Анхдагч зэрэглэл:
+                  <span
+                    className="inline-flex items-center px-2.5 py-[3px] rounded-full text-[11px] font-bold"
+                    style={{
+                      color: priorityToken,
+                      background: `color-mix(in srgb, ${priorityToken} 12%, transparent)`,
+                      border: `1px solid color-mix(in srgb, ${priorityToken} 26%, transparent)`,
+                    }}
+                  >
+                    {TICKET_PRIORITY_LABELS[autoPriority as TicketPriority] ?? autoPriority}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {companies.length > 0 && (
+              <SelectMenu
+                label="Компани"
+                options={companies.map((c) => ({
+                  value: c.id,
+                  label: c.name,
+                }))}
+                value={companyId}
+                onChange={(v) => setCompanyId(v)}
+                placeholder="Компани сонгох"
+                required
+              />
+            )}
+
+            {/* If no companies loaded, show hidden input for companyId */}
+            {companies.length === 0 && companyId && (
+              <input type="hidden" value={companyId} />
+            )}
+
+            <Input
+              label="Овог нэр"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[13px]">
               <Input
                 label="Албан тушаал"
                 value={position}
                 onChange={(e) => setPosition(e.target.value)}
               />
               {departments.length > 0 ? (
-                <Select
+                <SelectMenu
                   label="Хэлтэс"
                   options={[
                     { value: "", label: "Сонгох..." },
@@ -255,7 +292,8 @@ export default function TicketCreatePage() {
                     })),
                   ]}
                   value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
+                  onChange={(v) => setDepartment(v)}
+                  placeholder="Сонгох..."
                 />
               ) : (
                 <Input
@@ -265,6 +303,9 @@ export default function TicketCreatePage() {
                   placeholder="Жишээ: НББ"
                 />
               )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-[13px]">
               <Input
                 label="Компьютерийн дугаар"
                 value={computerNumber}
@@ -277,24 +318,49 @@ export default function TicketCreatePage() {
                 required
               />
             </div>
-          </GlassPanel>
+          </div>
+        </GlassPanel>
 
-          {/* Ticket content */}
-          <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+        {/* Ticket content */}
+        <GlassPanel>
+          <div className="flex items-center gap-[9px] mb-[18px]">
+            <div
+              className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center shrink-0"
+              style={{
+                background: "color-mix(in srgb, var(--violet) 14%, transparent)",
+                color: "var(--violet)",
+              }}
+            >
+              <Ticket className="w-4 h-4" strokeWidth={1.9} />
+            </div>
+            <h3 className="text-[14.5px] font-bold text-[var(--text)]">
               Тикетийн мэдээлэл
             </h3>
+          </div>
 
-            <div className="space-y-4">
-              <Input
-                label="Гарчиг"
-                placeholder="Асуудлыг товч тайлбарлана уу"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
+          <div className="flex flex-col gap-[13px]">
+            <Input
+              label="Гарчиг"
+              placeholder="Асуудлыг товч тайлбарлана уу"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+            <div>
+              <label
+                htmlFor="ticket-description"
+                className="flex items-center justify-between text-[12px] font-semibold text-[var(--text2)] mb-1.5"
+              >
+                <span>
+                  Дэлгэрэнгүй тайлбар{" "}
+                  <span style={{ color: "var(--rose)" }}>*</span>
+                </span>
+                <span className="text-[var(--text3)] font-medium">
+                  {description.length}
+                </span>
+              </label>
               <Textarea
-                label="Дэлгэрэнгүй тайлбар"
+                id="ticket-description"
                 placeholder="Асуудлыг дэлгэрэнгүй бичнэ үү..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -302,22 +368,26 @@ export default function TicketCreatePage() {
                 required
               />
             </div>
+          </div>
 
-            <div className="flex items-center gap-3 mt-6 pt-4 border-t border-gray-100">
-              <Button type="submit" loading={loading}>
-                Тикет үүсгэх
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => router.back()}
-              >
-                Буцах
-              </Button>
-            </div>
-          </GlassPanel>
-        </div>
-      </form>
-    </>
+          <div className="flex items-center gap-2.5 mt-5 pt-[18px] border-t border-[var(--hair2)]">
+            <Button
+              type="submit"
+              loading={loading}
+              icon={<Plus className="w-4 h-4" strokeWidth={2.2} />}
+            >
+              Тикет үүсгэх
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => router.back()}
+            >
+              Буцах
+            </Button>
+          </div>
+        </GlassPanel>
+      </div>
+    </form>
   );
 }

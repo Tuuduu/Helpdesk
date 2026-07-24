@@ -6,6 +6,8 @@ namespace BishreltHelpdesk.Application.DTOs.Computers;
 public class CreateComputerRequest
 {
     public ComputerKind Kind { get; set; } = ComputerKind.Desktop;
+    // Санхүүгийн хөрөнгийн дугаар (заавал биш)
+    public string? AssetNumber { get; set; }
     public string Brand { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public string? Monitor { get; set; }
@@ -25,6 +27,7 @@ public class CreateComputerRequest
 public class UpdateComputerRequest
 {
     public ComputerKind Kind { get; set; } = ComputerKind.Desktop;
+    public string? AssetNumber { get; set; }
     public string Brand { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public string? Monitor { get; set; }
@@ -43,6 +46,8 @@ public class UpdateComputerRequest
 public class ComputerAccessoryInput
 {
     public string Name { get; set; } = string.Empty;
+    // Дагалдах хэрэгслийн хөрөнгийн дугаар (заавал биш)
+    public string? AssetNumber { get; set; }
     public string? Note { get; set; }
 }
 
@@ -50,6 +55,7 @@ public class ComputerAccessoryDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? AssetNumber { get; set; }
     public string? Note { get; set; }
 }
 
@@ -117,6 +123,8 @@ public class ComputerResponse : ComputerListItem
 {
     public Guid OwnerUserId { get; set; }
     public Guid CompanyId { get; set; }
+    // Санхүүгийн хөрөнгийн дугаар
+    public string? AssetNumber { get; set; }
     public string? Monitor { get; set; }
     public string? Gpu { get; set; }
     public string? Department { get; set; }
@@ -134,6 +142,9 @@ public class ComputerFilterRequest : PagedRequest
     public Guid? OwnerUserId { get; set; }
     public string? Brand { get; set; }
     public string? Search { get; set; }
+    // true → зөвхөн нөөц данс (эзэмшигч нь IsReserveAccount) дээрх компьютерууд
+    // false → нөөцийг хассан; null → бүгд
+    public bool? ReserveOnly { get; set; }
 }
 
 public class ComputerDashboardResponse

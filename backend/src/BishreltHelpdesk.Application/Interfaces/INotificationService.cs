@@ -4,7 +4,7 @@ namespace BishreltHelpdesk.Application.Interfaces;
 
 public interface INotificationService
 {
-    Task<List<NotificationResponse>> GetMyNotificationsAsync();
+    Task<List<NotificationResponse>> GetMyNotificationsAsync(int limit = 30);
     Task<int> GetUnreadCountAsync();
     Task MarkAsReadAsync(Guid id);
     Task MarkAllAsReadAsync();

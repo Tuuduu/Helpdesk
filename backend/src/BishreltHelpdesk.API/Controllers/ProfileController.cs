@@ -81,7 +81,10 @@ public class ProfileController : ControllerBase
         PhoneNumber = user.PhoneNumber,
         ComputerNumber = user.ComputerNumber,
         AvatarUrl = user.AvatarUrl,
-        IsGlobalApprover = user.IsGlobalApprover
+        IsGlobalApprover = user.IsGlobalApprover,
+        CanAddComputers = user.CanAddComputers,
+        CanViewReports = user.CanViewReports,
+        CanViewVendors = user.CanViewVendors
     };
 
     [HttpPut("password")]

@@ -20,6 +20,10 @@ public class UserResponse
     public bool IsActive { get; set; }
     public bool IsGlobalApprover { get; set; }
     public bool ShowOnLoginPage { get; set; }
+    public bool IsReserveAccount { get; set; }
+    public bool CanAddComputers { get; set; }
+    public bool CanViewReports { get; set; }
+    public bool CanViewVendors { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -35,6 +39,7 @@ public class CreateUserRequest
     public string? ComputerNumber { get; set; }
     public UserRole Role { get; set; } = UserRole.User;
     public bool IsGlobalApprover { get; set; } = false;
+    public bool IsReserveAccount { get; set; } = false;
 }
 
 public class UpdateUserRequest
@@ -49,6 +54,10 @@ public class UpdateUserRequest
     public bool? IsActive { get; set; }
     public bool? IsGlobalApprover { get; set; }
     public bool? ShowOnLoginPage { get; set; }
+    public bool? IsReserveAccount { get; set; }
+    public bool? CanAddComputers { get; set; }
+    public bool? CanViewReports { get; set; }
+    public bool? CanViewVendors { get; set; }
 }
 
 public class ResetUserPasswordRequest

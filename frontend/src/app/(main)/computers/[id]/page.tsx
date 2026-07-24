@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -9,6 +10,7 @@ import {
   Upload,
   History,
   Monitor as MonitorIcon,
+  Laptop,
   ArrowLeftRight,
   Wrench,
   Archive,
@@ -22,18 +24,14 @@ import { api, getAccessToken } from "@/lib/api";
 import { formatDateTime, getImageUrl } from "@/lib/utils";
 import {
   COMPUTER_STATUS_LABELS,
-  COMPUTER_STATUS_COLORS,
   COMPUTER_KIND_LABELS,
-  COMPUTER_KIND_COLORS,
   STORAGE_TYPE_LABELS,
   MAC_TYPE_LABELS,
-  MAC_TYPE_COLORS,
   type ComputerStatus,
   type ComputerKind,
   type StorageType,
   type MacAddressType,
 } from "@/lib/constants";
-import { PageHeader } from "@/components/layout/PageHeader";
 import {
   GlassPanel,
   Button,
@@ -48,10 +46,73 @@ import type {
 import {
   PROCESS_TYPE_LABELS,
   PROCESS_STATUS_LABELS,
-  PROCESS_STATUS_COLORS,
   type ProcessRequestListItem,
   type ProcessRequestStatus,
 } from "@/types/computerProcess";
+
+/** Дизайн: статус → семантик токен */
+const STATUS_TOKEN: Record<ComputerStatus, string> = {
+  Active: "--ok",
+  InRepair: "--warn",
+  InTransfer: "--violet",
+  Retired: "--mut",
+};
+
+/** Дизайн: төрөл → семантик токен */
+const KIND_TOKEN: Record<ComputerKind, string> = {
+  Desktop: "--blue",
+  Laptop: "--violet",
+};
+
+/** Дизайн: MAC төрөл → семантик токен */
+const MAC_TOKEN: Record<MacAddressType, string> = {
+  Lan: "--blue",
+  Wifi: "--ok",
+  Bluetooth: "--violet",
+  Other: "--mut",
+};
+
+/** Дизайн: процессын статус → семантик токен */
+const PROCESS_STATUS_TOKEN: Record<ProcessRequestStatus, string> = {
+  PendingApproval: "--warn",
+  Completed: "--ok",
+  Rejected: "--rose",
+  Cancelled: "--mut",
+};
+
+/** Дизайн: hero градиент (төрлөөр) */
+const KIND_GRADIENT: Record<ComputerKind, [string, string]> = {
+  Desktop: ["var(--blue)", "var(--violet)"],
+  Laptop: ["var(--teal)", "var(--blue)"],
+};
+
+/** color-mix суурьтай токен pill */
+function TokenPill({
+  token,
+  size = "md",
+  children,
+}: {
+  token: string;
+  size?: "sm" | "md";
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={
+        size === "sm"
+          ? "inline-flex items-center font-bold rounded-full border px-2 py-0.5 text-[10.5px] whitespace-nowrap"
+          : "inline-flex items-center font-bold rounded-full border px-2.5 py-1 text-xs whitespace-nowrap"
+      }
+      style={{
+        color: `var(${token})`,
+        background: `color-mix(in srgb, var(${token}) 12%, transparent)`,
+        borderColor: `color-mix(in srgb, var(${token}) 26%, transparent)`,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
 
 export default function ComputerDetailPage() {
   const router = useRouter();
@@ -181,113 +242,128 @@ export default function ComputerDetailPage() {
     setProcessSubmitting(false);
   };
 
-  return (
-    <>
-      <PageHeader
-        title={`${computer.brand} ${computer.model}`}
-        description={computer.assetCode}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              icon={<ArrowLeft className="w-4 h-4" />}
-              onClick={() => router.push("/computers")}
-            >
-              Буцах
-            </Button>
-            {isAdminOrAbove && (
-              <Button
-                variant="secondary"
-                icon={<History className="w-4 h-4" />}
-                onClick={() => router.push(`/computers/${id}/history`)}
-              >
-                Түүх
-              </Button>
-            )}
-            {canTransfer && (
-              <Button
-                icon={<ArrowLeftRight className="w-4 h-4" />}
-                onClick={() => router.push(`/my-computers/${id}/transfer`)}
-              >
-                Шилжүүлэх
-              </Button>
-            )}
-            {canRequestProcess && (
-              <>
-                <Button
-                  variant="secondary"
-                  icon={<Wrench className="w-4 h-4" />}
-                  onClick={() => {
-                    setProcessType("Repair");
-                    setProcessDescription("");
-                  }}
-                >
-                  Засвар хүсэх
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon={<Archive className="w-4 h-4" />}
-                  onClick={() => {
-                    setProcessType("Retirement");
-                    setProcessDescription("");
-                  }}
-                >
-                  Акт хасах
-                </Button>
-              </>
-            )}
-            {isSuperAdmin && (
-              <>
-                <Button
-                  variant="secondary"
-                  icon={<Edit className="w-4 h-4" />}
-                  onClick={() => router.push(`/computers/${id}/edit`)}
-                >
-                  Засах
-                </Button>
-                <Button
-                  variant="danger"
-                  icon={<Trash2 className="w-4 h-4" />}
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  Устгах
-                </Button>
-              </>
-            )}
-          </div>
-        }
-      />
+  const kind = (computer.kind ?? "Desktop") as ComputerKind;
+  const [gA, gB] = KIND_GRADIENT[kind];
+  const KindIcon = kind === "Laptop" ? Laptop : MonitorIcon;
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  return (
+    <div className="animate-float-up">
+      {/* Toolbar: буцах + үйлдлүүд */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ArrowLeft className="w-[15px] h-[15px]" />}
+          onClick={() => router.push("/computers")}
+          className="!rounded-[11px]"
+        >
+          Буцах
+        </Button>
+        <div className="flex-1" />
+        {isAdminOrAbove && (
+          <Button
+            variant="secondary"
+            icon={<History className="w-4 h-4" />}
+            onClick={() => router.push(`/computers/${id}/history`)}
+          >
+            Түүх
+          </Button>
+        )}
+        {canTransfer && (
+          <Button
+            icon={<ArrowLeftRight className="w-4 h-4" />}
+            onClick={() => router.push(`/my-computers/${id}/transfer`)}
+          >
+            Шилжүүлэх
+          </Button>
+        )}
+        {canRequestProcess && (
+          <>
+            <Button
+              variant="secondary"
+              icon={<Wrench className="w-4 h-4" />}
+              onClick={() => {
+                setProcessType("Repair");
+                setProcessDescription("");
+              }}
+            >
+              Засвар хүсэх
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Archive className="w-4 h-4" />}
+              onClick={() => {
+                setProcessType("Retirement");
+                setProcessDescription("");
+              }}
+            >
+              Акт хасах
+            </Button>
+          </>
+        )}
+        {isSuperAdmin && (
+          <>
+            <Button
+              variant="secondary"
+              icon={<Edit className="w-4 h-4" />}
+              onClick={() => router.push(`/computers/${id}/edit`)}
+            >
+              Засах
+            </Button>
+            <Button
+              variant="danger"
+              icon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Устгах
+            </Button>
+          </>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4 items-start">
         {/* Main info */}
-        <GlassPanel className="lg:col-span-2">
-          <div className="flex items-start justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">
-              Үндсэн мэдээлэл
-            </h3>
-            <div className="flex items-center gap-2">
-              {computer.kind && (
-                <Badge
-                  variant="custom"
-                  className={
-                    COMPUTER_KIND_COLORS[computer.kind as ComputerKind]
-                  }
+        <GlassPanel className="!rounded-[20px]">
+          {/* Hero */}
+          <div className="flex items-start gap-4 mb-5">
+            <div
+              className="w-[84px] h-[84px] rounded-[18px] shrink-0 flex items-center justify-center shadow-[var(--shadow)]"
+              style={{ background: `linear-gradient(140deg, ${gA}, ${gB})` }}
+            >
+              <KindIcon
+                className="w-11 h-11"
+                strokeWidth={1.4}
+                style={{ color: "rgba(255,255,255,.92)" }}
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="m-0 text-[21px] font-extrabold tracking-[-0.5px] text-[var(--text)]">
+                  {computer.brand} {computer.model}
+                </h2>
+                <TokenPill
+                  token={STATUS_TOKEN[computer.status as ComputerStatus] ?? "--mut"}
                 >
-                  {COMPUTER_KIND_LABELS[computer.kind as ComputerKind]}
-                </Badge>
-              )}
-              <Badge
-                variant="custom"
-                className={
-                  COMPUTER_STATUS_COLORS[computer.status as ComputerStatus]
-                }
-              >
-                {COMPUTER_STATUS_LABELS[computer.status as ComputerStatus]}
-              </Badge>
+                  {COMPUTER_STATUS_LABELS[computer.status as ComputerStatus]}
+                </TokenPill>
+                {computer.kind && (
+                  <TokenPill token={KIND_TOKEN[kind] ?? "--mut"}>
+                    {COMPUTER_KIND_LABELS[kind]}
+                  </TokenPill>
+                )}
+              </div>
+              <div className="font-mono text-[12.5px] font-semibold text-[var(--primary2)] mt-[5px]">
+                {computer.assetCode}
+              </div>
+              <div className="text-[12.5px] text-[var(--text2)] mt-[3px]">
+                {computer.kind ? `${COMPUTER_KIND_LABELS[kind]} · ` : ""}
+                {computer.companyName}
+              </div>
             </div>
           </div>
 
-          <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-[13px]">
+            <Field label="Хөрөнгийн дугаар" value={computer.assetNumber || "—"} />
             <Field label="Брэнд" value={computer.brand} />
             <Field label="Загвар" value={computer.model} />
             <Field label="CPU" value={computer.cpu} />
@@ -304,36 +380,44 @@ export default function ComputerDetailPage() {
             />
           </dl>
 
-          <h3 className="text-sm font-semibold text-gray-900 mt-6 mb-3">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mt-6 mb-3">
             MAC хаягууд
           </h3>
           {computer.macAddresses.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">Бүртгэгдээгүй</p>
+            <p className="text-sm text-[var(--text3)] italic">Бүртгэгдээгүй</p>
           ) : (
             <ul className="space-y-2 mb-2">
               {computer.macAddresses.map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-center gap-3 bg-white/50 border border-gray-100 rounded-lg px-3 py-2 text-sm"
+                  className="flex items-center gap-3 bg-[var(--surface2)] border border-[var(--hair2)] rounded-[10px] px-3 py-2 text-sm"
                 >
-                  <Badge
-                    variant="custom"
+                  <TokenPill
+                    token={MAC_TOKEN[m.type as MacAddressType] ?? "--mut"}
                     size="sm"
-                    className={
-                      MAC_TYPE_COLORS[m.type as MacAddressType]
-                    }
                   >
                     {MAC_TYPE_LABELS[m.type as MacAddressType]}
-                  </Badge>
-                  <span className="font-mono text-gray-800">
+                  </TokenPill>
+                  <span className="font-mono text-[12.5px] text-[var(--text)]">
                     {m.address}
                   </span>
                   {m.label && (
-                    <span className="text-xs text-gray-500">— {m.label}</span>
+                    <span className="text-xs text-[var(--text3)]">
+                      — {m.label}
+                    </span>
                   )}
                   {m.isPrimary && (
-                    <span className="ml-auto text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                      ⭐ ҮНДСЭН
+                    <span
+                      className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap"
+                      style={{
+                        color: "var(--warn)",
+                        background:
+                          "color-mix(in srgb, var(--warn) 12%, transparent)",
+                        borderColor:
+                          "color-mix(in srgb, var(--warn) 26%, transparent)",
+                      }}
+                    >
+                      <Star className="w-2.5 h-2.5" /> ҮНДСЭН
                     </span>
                   )}
                 </li>
@@ -341,25 +425,27 @@ export default function ComputerDetailPage() {
             </ul>
           )}
 
-          <h3 className="text-sm font-semibold text-gray-900 mt-6 mb-3">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mt-6 mb-3">
             Хадгалах төхөөрөмж
           </h3>
           {computer.storages.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">Бүртгэгдээгүй</p>
+            <p className="text-sm text-[var(--text3)] italic">Бүртгэгдээгүй</p>
           ) : (
             <ul className="space-y-2">
               {computer.storages.map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-center justify-between bg-white/50 border border-gray-100 rounded-lg px-3 py-2 text-sm"
+                  className="flex items-center justify-between bg-[var(--surface2)] border border-[var(--hair2)] rounded-[10px] px-3 py-2 text-sm"
                 >
                   <div className="flex items-center gap-3">
                     <Badge variant="info" size="sm">
                       {STORAGE_TYPE_LABELS[s.type as StorageType]}
                     </Badge>
-                    <span className="text-gray-700">{s.capacityGb} GB</span>
+                    <span className="text-[13px] font-semibold text-[var(--text)]">
+                      {s.capacityGb} GB
+                    </span>
                     {s.modelName && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-[var(--text3)]">
                         ({s.modelName})
                       </span>
                     )}
@@ -370,23 +456,34 @@ export default function ComputerDetailPage() {
           )}
 
           {/* Дагалдах хэрэгсэл */}
-          <h3 className="text-sm font-semibold text-gray-900 mt-6 mb-3">
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mt-6 mb-3">
             Дагалдах хэрэгсэл ({computer.accessories?.length ?? 0})
           </h3>
           {!computer.accessories || computer.accessories.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">Бүртгэгдээгүй</p>
+            <p className="text-sm text-[var(--text3)] italic">Бүртгэгдээгүй</p>
           ) : (
             <ul className="space-y-2">
               {computer.accessories.map((a) => (
                 <li
                   key={a.id}
-                  className="flex items-start gap-3 bg-white/50 border border-gray-100 rounded-lg px-3 py-2 text-sm"
+                  className="flex items-start gap-3 bg-[var(--surface2)] border border-[var(--hair2)] rounded-[10px] px-3 py-2 text-sm"
                 >
-                  <span className="text-primary">📦</span>
-                  <div className="flex-1">
-                    <div className="font-medium text-gray-800">{a.name}</div>
+                  <span>📦</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-[13px] text-[var(--text)]">
+                        {a.name}
+                      </span>
+                      {a.assetNumber && (
+                        <span className="font-mono text-[10.5px] font-bold text-[var(--primary2)] bg-[var(--surface3)] border border-[var(--hair)] px-2 py-px rounded-full">
+                          {a.assetNumber}
+                        </span>
+                      )}
+                    </div>
                     {a.note && (
-                      <div className="text-xs text-gray-500">{a.note}</div>
+                      <div className="text-xs text-[var(--text3)]">
+                        {a.note}
+                      </div>
                     )}
                   </div>
                 </li>
@@ -395,12 +492,12 @@ export default function ComputerDetailPage() {
           )}
 
           {/* Засвар + Акт-н түүх */}
-          <h3 className="text-sm font-semibold text-gray-900 mt-6 mb-3 flex items-center gap-2">
-            <Wrench className="w-4 h-4 text-primary" />
-            Засвар & Акт түүх ({processes.length})
+          <h3 className="text-[14.5px] font-bold text-[var(--text)] mt-6 mb-3 flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-[var(--primary2)]" />
+            Засвар &amp; Акт түүх ({processes.length})
           </h3>
           {processes.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">
+            <p className="text-sm text-[var(--text3)] italic">
               Засварын болон актын бичлэг алга
             </p>
           ) : (
@@ -408,7 +505,7 @@ export default function ComputerDetailPage() {
               {processes.map((p) => (
                 <li
                   key={p.id}
-                  className="bg-white/50 border border-gray-100 rounded-lg px-3 py-2.5 text-sm cursor-pointer hover:bg-white/80 transition-colors"
+                  className="bg-[var(--surface2)] border border-[var(--hair2)] rounded-[12px] px-3 py-2.5 text-sm cursor-pointer hover:bg-[var(--surface3)] transition-colors"
                   onClick={() => router.push(`/processes/${p.id}`)}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -420,33 +517,32 @@ export default function ComputerDetailPage() {
                         >
                           {PROCESS_TYPE_LABELS[p.type]}
                         </Badge>
-                        <Badge
-                          variant="custom"
-                          size="sm"
-                          className={
-                            PROCESS_STATUS_COLORS[
+                        <TokenPill
+                          token={
+                            PROCESS_STATUS_TOKEN[
                               p.status as ProcessRequestStatus
-                            ]
+                            ] ?? "--mut"
                           }
+                          size="sm"
                         >
                           {
                             PROCESS_STATUS_LABELS[
                               p.status as ProcessRequestStatus
                             ]
                           }
-                        </Badge>
+                        </TokenPill>
                       </div>
-                      <p className="text-xs text-gray-600 line-clamp-2">
+                      <p className="text-xs text-[var(--text2)] line-clamp-2">
                         {p.description}
                       </p>
-                      <div className="text-[11px] text-gray-500 mt-1">
+                      <div className="text-[11px] text-[var(--text3)] mt-1">
                         Хүсэлт гаргасан:{" "}
-                        <span className="font-medium">
+                        <span className="font-medium text-[var(--text2)]">
                           {p.requestedByName}
                         </span>
                       </div>
                     </div>
-                    <div className="text-[11px] text-gray-400 whitespace-nowrap">
+                    <div className="text-[11px] text-[var(--text3)] whitespace-nowrap">
                       {formatDateTime(p.createdAt)}
                     </div>
                   </div>
@@ -457,9 +553,11 @@ export default function ComputerDetailPage() {
         </GlassPanel>
 
         {/* Images */}
-        <GlassPanel>
+        <GlassPanel className="!rounded-[20px]">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-900">Зураг</h3>
+            <h3 className="text-[14.5px] font-bold text-[var(--text)]">
+              Зураг
+            </h3>
             {isSuperAdmin && (
               <label className="cursor-pointer">
                 <input
@@ -473,7 +571,7 @@ export default function ComputerDetailPage() {
                     e.target.value = "";
                   }}
                 />
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-700">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary2)] hover:brightness-110">
                   <Upload className="w-3.5 h-3.5" />
                   {uploading ? "Илгээж байна..." : "Зураг нэмэх"}
                 </span>
@@ -482,7 +580,7 @@ export default function ComputerDetailPage() {
           </div>
 
           {computer.images.length === 0 ? (
-            <div className="flex flex-col items-center py-10 text-gray-400">
+            <div className="flex flex-col items-center py-10 text-[var(--text3)]">
               <MonitorIcon className="w-10 h-10 mb-2" />
               <p className="text-xs">Зураг ороогүй</p>
             </div>
@@ -502,29 +600,31 @@ export default function ComputerDetailPage() {
         </GlassPanel>
       </div>
 
-      {/* Lightbox */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <button
-            type="button"
-            className="absolute top-4 right-4 text-white/80 hover:text-white"
+      {/* Lightbox — transform-той ancestor-аас гарахын тулд body руу portal */}
+      {lightboxUrl &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4 animate-fade-in"
             onClick={() => setLightboxUrl(null)}
-            aria-label="Хаах"
           >
-            <X className="w-8 h-8" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={getImageUrl(lightboxUrl)}
-            alt=""
-            className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+            <button
+              type="button"
+              className="absolute top-4 right-4 text-white/80 hover:text-white"
+              onClick={() => setLightboxUrl(null)}
+              aria-label="Хаах"
+            >
+              <X className="w-8 h-8" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={getImageUrl(lightboxUrl)}
+              alt=""
+              className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         open={deleteOpen}
@@ -561,12 +661,21 @@ export default function ComputerDetailPage() {
         }
       >
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
-            <b>Анхааруулга:</b> Хүсэлт илгээсний дараа компьютер{" "}
-            <b>{processType === "Repair" ? "Засварт" : "Шилжиж буй"}</b>{" "}
+          <div
+            className="border rounded-[12px] p-3 text-xs text-[var(--text2)]"
+            style={{
+              background: "color-mix(in srgb, var(--blue) 8%, transparent)",
+              borderColor: "color-mix(in srgb, var(--blue) 24%, transparent)",
+            }}
+          >
+            <b className="text-[var(--text)]">Анхааруулга:</b> Хүсэлт
+            илгээсний дараа компьютер{" "}
+            <b className="text-[var(--text)]">
+              {processType === "Repair" ? "Засварт" : "Шилжиж буй"}
+            </b>{" "}
             төлөвт орох ба workflow-ын алхам бүрийг батлуулсны дараа эцсийнхэд
             компьютер{" "}
-            <b>
+            <b className="text-[var(--text)]">
               {processType === "Repair" ? "Идэвхтэй" : "Хасагдсан"}
             </b>{" "}
             болно.
@@ -589,7 +698,7 @@ export default function ComputerDetailPage() {
           />
         </div>
       </Modal>
-    </>
+    </div>
   );
 }
 
@@ -602,8 +711,10 @@ function Field({
 }) {
   return (
     <div>
-      <dt className="text-xs text-gray-500 mb-0.5">{label}</dt>
-      <dd className="text-sm text-gray-900">{value}</dd>
+      <dt className="text-[11px] text-[var(--text3)] mb-0.5">{label}</dt>
+      <dd className="text-[13.5px] font-semibold text-[var(--text)]">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -626,10 +737,13 @@ function ImageThumb({
         src={getImageUrl(image.imageUrl)}
         alt=""
         onClick={onClick}
-        className="w-full h-28 object-cover rounded-lg border border-gray-200 cursor-pointer"
+        className="w-full h-28 object-cover rounded-[12px] border border-[var(--hair)] cursor-pointer"
       />
       {image.isPrimary && (
-        <span className="absolute top-1 left-1 inline-flex items-center gap-0.5 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+        <span
+          className="absolute top-1 left-1 inline-flex items-center gap-0.5 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+          style={{ background: "var(--warn)" }}
+        >
           <Star className="w-2.5 h-2.5 fill-white" /> Үндсэн
         </span>
       )}
@@ -637,7 +751,8 @@ function ImageThumb({
         <button
           type="button"
           onClick={onDelete}
-          className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+          className="absolute top-1 right-1 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+          style={{ background: "var(--rose)" }}
           aria-label="Устгах"
         >
           <Trash2 className="w-3 h-3" />

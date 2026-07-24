@@ -20,6 +20,7 @@ public class ComputerTransferService : IComputerTransferService
     private readonly INotificationService _notifications;
     private readonly ITransferWorkflowService _workflowService;
     private readonly AppDbContext _context;
+    private readonly IRealtimeNotifier _realtime;
 
     public ComputerTransferService(
         IComputerRepository computerRepository,
@@ -29,7 +30,8 @@ public class ComputerTransferService : IComputerTransferService
         ICurrentUserService currentUser,
         INotificationService notifications,
         ITransferWorkflowService workflowService,
-        AppDbContext context)
+        AppDbContext context,
+        IRealtimeNotifier realtime)
     {
         _computerRepository = computerRepository;
         _transferRepository = transferRepository;
@@ -39,6 +41,7 @@ public class ComputerTransferService : IComputerTransferService
         _notifications = notifications;
         _workflowService = workflowService;
         _context = context;
+        _realtime = realtime;
     }
 
     public async Task<TransferRequestResponse> GetByIdAsync(Guid id)
@@ -49,14 +52,20 @@ public class ComputerTransferService : IComputerTransferService
         var isParticipant = userId == transfer.FromUserId
             || userId == transfer.ToUserId
             || userId == transfer.RequestedByUserId;
-        var isAdminOfCompany = (_currentUser.Role == UserRole.Admin
-                || _currentUser.Role == UserRole.SuperAdmin)
-            && _currentUser.CompanyId == transfer.Computer.CompanyId;
+        // GetListAsync-ийн хамрах хүрээтэй ижил: Admin+/МТ инженер бүгдийг харна
+        var isGlobalViewer = _currentUser.Role == UserRole.SuperAdmin
+            || _currentUser.Role == UserRole.Admin
+            || _currentUser.Role == UserRole.ITStorekeeper;
+        // Нягтлан — өөрийн компанид хамаатай шилжүүлэг
+        var isCompanyAccountant = _currentUser.Role == UserRole.Accountant
+            && _currentUser.CompanyId.HasValue
+            && (_currentUser.CompanyId == transfer.Computer.CompanyId
+                || _currentUser.CompanyId == transfer.FromUser.CompanyId
+                || _currentUser.CompanyId == transfer.ToUser.CompanyId);
         var isWorkflowApprover = userId.HasValue
             && await IsAnyStepApproverAsync(transfer.Computer.CompanyId, userId.Value);
 
-        if (!isParticipant && !isAdminOfCompany && !isWorkflowApprover
-            && _currentUser.Role != UserRole.SuperAdmin)
+        if (!isParticipant && !isGlobalViewer && !isCompanyAccountant && !isWorkflowApprover)
             throw new ForbiddenException("Энэ хүсэлт дээр хандах эрхгүй байна");
 
         return await BuildResponseAsync(transfer);
@@ -74,7 +83,20 @@ public class ComputerTransferService : IComputerTransferService
             ?? throw new NotFoundException("Компьютер олдсонгүй");
 
         if (computer.OwnerUserId != userId)
-            throw new ForbiddenException("Зөвхөн өөрийн эзэмшилд байгаа компьютер дээр шилжүүлэх хүсэлт үүсгэх боломжтой");
+        {
+            // Нөөц данс дээрх компьютерийг Admin, МТ инженер, Хүний нөөц
+            // шинэ ажилтанд хуваарилах хүсэлт үүсгэж болно
+            var owner = await _userRepository.GetByIdAsync(computer.OwnerUserId);
+            var canAssignFromReserve =
+                owner?.IsReserveAccount == true &&
+                (_currentUser.Role == UserRole.SuperAdmin ||
+                 _currentUser.Role == UserRole.Admin ||
+                 _currentUser.Role == UserRole.ITStorekeeper ||
+                 _currentUser.Role == UserRole.HRManager);
+
+            if (!canAssignFromReserve)
+                throw new ForbiddenException("Зөвхөн өөрийн эзэмшилд байгаа эсвэл нөөц дансны компьютер дээр шилжүүлэх хүсэлт үүсгэх боломжтой");
+        }
 
         if (computer.Status != ComputerStatus.Active)
             throw new BadRequestException("Зөвхөн идэвхтэй (Active) төлөвт байгаа компьютер шилжүүлэх боломжтой");
@@ -123,6 +145,7 @@ public class ComputerTransferService : IComputerTransferService
             await NotifyStepApproversAsync(steps[0], transfer, computer);
         }
 
+        await _realtime.TransfersChangedAsync();
         return await GetByIdAsync(transfer.Id);
     }
 
@@ -174,6 +197,7 @@ public class ComputerTransferService : IComputerTransferService
             await NotifyStepApproversAsync(steps[transfer.CurrentStepIndex], transfer, transfer.Computer);
         }
 
+        await _realtime.TransfersChangedAsync();
         return await GetByIdAsync(transfer.Id);
     }
 
@@ -212,6 +236,7 @@ public class ComputerTransferService : IComputerTransferService
 
         await NotifyRejectionAsync(transfer, $"'{currentStep.Name}' алхамд татгалзсан");
 
+        await _realtime.TransfersChangedAsync();
         return await GetByIdAsync(transfer.Id);
     }
 
@@ -221,7 +246,14 @@ public class ComputerTransferService : IComputerTransferService
             ?? throw new ForbiddenException("Нэвтрэх шаардлагатай");
 
         var transfer = await LoadTransferAsync(id);
-        if (transfer.ToUserId != userId)
+        // Нөөц данс руу шилжүүлэхэд хүлээн авалтыг хөрөнгө хариуцагч
+        // (Admin/МТ инженер) нөөц дансны нэрийн өмнөөс баталж болно
+        var isReserveProxy = transfer.ToUser != null
+            && transfer.ToUser.IsReserveAccount
+            && (_currentUser.Role == UserRole.SuperAdmin
+                || _currentUser.Role == UserRole.Admin
+                || _currentUser.Role == UserRole.ITStorekeeper);
+        if (transfer.ToUserId != userId && !isReserveProxy)
             throw new ForbiddenException("Зөвхөн хүлээн авагч өөрөө батлах боломжтой");
         if (transfer.Status != TransferRequestStatus.PendingReceiver)
             throw new BadRequestException("Энэ хүсэлт хүлээн авагчийн батлах төлөвт байхгүй байна");
@@ -289,6 +321,7 @@ public class ComputerTransferService : IComputerTransferService
                 relatedTransferId: transfer.Id);
         }
 
+        await _realtime.TransfersChangedAsync();
         return await GetByIdAsync(transfer.Id);
     }
 
@@ -298,7 +331,12 @@ public class ComputerTransferService : IComputerTransferService
             ?? throw new ForbiddenException("Нэвтрэх шаардлагатай");
 
         var transfer = await LoadTransferAsync(id);
-        if (transfer.ToUserId != userId)
+        var isReserveProxy = transfer.ToUser != null
+            && transfer.ToUser.IsReserveAccount
+            && (_currentUser.Role == UserRole.SuperAdmin
+                || _currentUser.Role == UserRole.Admin
+                || _currentUser.Role == UserRole.ITStorekeeper);
+        if (transfer.ToUserId != userId && !isReserveProxy)
             throw new ForbiddenException("Зөвхөн хүлээн авагч өөрөө татгалзах боломжтой");
         if (transfer.Status != TransferRequestStatus.PendingReceiver)
             throw new BadRequestException("Энэ хүсэлт хүлээн авагчийн батлах төлөвт байхгүй байна");
@@ -312,6 +350,7 @@ public class ComputerTransferService : IComputerTransferService
 
         await NotifyRejectionAsync(transfer, "Хүлээн авагч татгалзсан");
 
+        await _realtime.TransfersChangedAsync();
         return await GetByIdAsync(transfer.Id);
     }
 
@@ -350,6 +389,7 @@ public class ComputerTransferService : IComputerTransferService
                 ComputerLabel = t.Computer.Brand + " " + t.Computer.Model,
                 FromUserName = t.FromUser.FullName,
                 ToUserName = t.ToUser.FullName,
+                ToUserDepartment = t.ToUser.Department?.Name,
                 Status = t.Status.ToString(),
                 Reason = t.Reason,
                 CreatedAt = t.CreatedAt
@@ -363,8 +403,15 @@ public class ComputerTransferService : IComputerTransferService
         var userId = _currentUser.UserId
             ?? throw new ForbiddenException("Нэвтрэх шаардлагатай");
 
+        // Хөрөнгө хариуцагчид нөөц данс руу ирсэн хүлээн авалтыг давхар харна
+        var isAssetManager = _currentUser.Role == UserRole.SuperAdmin
+            || _currentUser.Role == UserRole.Admin
+            || _currentUser.Role == UserRole.ITStorekeeper;
+
         return await _transferRepository.QueryWithIncludes()
-            .Where(r => r.ToUserId == userId && r.Status == TransferRequestStatus.PendingReceiver)
+            .Where(r => r.Status == TransferRequestStatus.PendingReceiver
+                && (r.ToUserId == userId
+                    || (isAssetManager && r.ToUser.IsReserveAccount)))
             .OrderBy(r => r.CreatedAt)
             .Select(r => new TransferRequestListItem
             {
@@ -374,9 +421,90 @@ public class ComputerTransferService : IComputerTransferService
                 ComputerLabel = r.Computer.Brand + " " + r.Computer.Model,
                 FromUserName = r.FromUser.FullName,
                 ToUserName = r.ToUser.FullName,
+                ToUserDepartment = r.ToUser.Department != null ? r.ToUser.Department.Name : null,
                 Status = r.Status.ToString(),
                 Reason = r.Reason,
                 CreatedAt = r.CreatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<TransferRequestListItem>> GetListAsync()
+    {
+        var userId = _currentUser.UserId
+            ?? throw new ForbiddenException("Нэвтрэх шаардлагатай");
+
+        var query = _transferRepository.QueryWithIncludes().AsQueryable();
+
+        // Хамрах хүрээ: Admin+/МТ инженер — бүгд; Нягтлан — өөрийн компанийн
+        // болон өөрт холбоотой; бусад — зөвхөн өөрт холбоотой хүсэлтүүд
+        if (_currentUser.Role == UserRole.SuperAdmin
+            || _currentUser.Role == UserRole.Admin
+            || _currentUser.Role == UserRole.ITStorekeeper)
+        {
+            // бүгд
+        }
+        else if (_currentUser.Role == UserRole.Accountant && _currentUser.CompanyId.HasValue)
+        {
+            // Компанийн хамаарлыг From/To хэрэглэгчээр НЬ давхар шалгана —
+            // Computer.CompanyId нь шилжүүлэг дуусахад өөрчлөгддөг тул
+            var companyId = _currentUser.CompanyId.Value;
+            query = query.Where(r =>
+                r.Computer.CompanyId == companyId ||
+                r.FromUser.CompanyId == companyId ||
+                r.ToUser.CompanyId == companyId ||
+                r.FromUserId == userId ||
+                r.ToUserId == userId ||
+                r.RequestedByUserId == userId);
+        }
+        else
+        {
+            query = query.Where(r =>
+                r.FromUserId == userId ||
+                r.ToUserId == userId ||
+                r.RequestedByUserId == userId);
+        }
+
+        return await query
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(200)
+            .Select(r => new TransferRequestListItem
+            {
+                Id = r.Id,
+                ComputerId = r.ComputerId,
+                AssetCode = r.Computer.AssetCode,
+                ComputerLabel = r.Computer.Brand + " " + r.Computer.Model,
+                FromUserName = r.FromUser.FullName,
+                ToUserName = r.ToUser.FullName,
+                ToUserDepartment = r.ToUser.Department != null ? r.ToUser.Department.Name : null,
+                Status = r.Status.ToString(),
+                Reason = r.Reason,
+                CreatedAt = r.CreatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<ReserveHistoryItem>> GetReserveHistoryAsync()
+    {
+        // Нөөц данс руу орсон/гарсан бүх шилжүүлгийн түүх
+        return await _context.ComputerTransferHistories
+            .Where(h =>
+                h.ToUser.IsReserveAccount ||
+                (h.FromUser != null && h.FromUser.IsReserveAccount))
+            .OrderByDescending(h => h.TransferredAt)
+            .Take(200)
+            .Select(h => new ReserveHistoryItem
+            {
+                Id = h.Id,
+                ComputerId = h.ComputerId,
+                AssetCode = h.Computer.AssetCode,
+                ComputerLabel = h.Computer.Brand + " " + h.Computer.Model,
+                Direction = h.ToUser.IsReserveAccount ? "In" : "Out",
+                FromUserName = h.FromUser != null ? h.FromUser.FullName : null,
+                ToUserName = h.ToUser.FullName,
+                Reason = h.Request.Reason,
+                TransferredAt = h.TransferredAt,
+                Note = h.Note
             })
             .ToListAsync();
     }
@@ -386,11 +514,23 @@ public class ComputerTransferService : IComputerTransferService
         var computer = await _computerRepository.GetByIdAsync(computerId)
             ?? throw new NotFoundException("Компьютер олдсонгүй");
 
-        if (_currentUser.Role != UserRole.SuperAdmin
-            && _currentUser.CompanyId.HasValue
-            && _currentUser.CompanyId != computer.CompanyId)
+        // Admin+/МТ инженер — бүгд; бусад нь: өөрийн компани, эзэмшсэн,
+        // эсвэл нөөц дансны компьютер (Нягтлан/ХН нөөцийг хянадаг)
+        var isGlobalViewer = _currentUser.Role == UserRole.SuperAdmin
+            || _currentUser.Role == UserRole.Admin
+            || _currentUser.Role == UserRole.ITStorekeeper;
+        if (!isGlobalViewer)
         {
-            throw new ForbiddenException("Энэ компьютерт хандах эрхгүй байна");
+            var isOwner = _currentUser.UserId == computer.OwnerUserId;
+            var sameCompany = _currentUser.CompanyId.HasValue
+                && _currentUser.CompanyId == computer.CompanyId;
+            var ownerIsReserve = await _context.Users
+                .Where(u => u.Id == computer.OwnerUserId)
+                .Select(u => u.IsReserveAccount)
+                .FirstOrDefaultAsync();
+
+            if (!isOwner && !sameCompany && !ownerIsReserve)
+                throw new ForbiddenException("Энэ компьютерт хандах эрхгүй байна");
         }
 
         return await _context.ComputerTransferHistories

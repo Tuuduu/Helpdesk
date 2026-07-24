@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BishreltHelpdesk.API.Authorization;
 using BishreltHelpdesk.Application.DTOs.Common;
 using BishreltHelpdesk.Application.DTOs.Feedback;
 using BishreltHelpdesk.Application.Interfaces;
@@ -26,7 +27,9 @@ public class FeedbackController : ControllerBase
         return Ok(ApiResponse<FeedbackResponse>.Ok(result, "Үнэлгээ амжилттай бүртгэгдлээ"));
     }
 
+    // Бүх үнэлгээний жагсаалт — зөвхөн удирдлага (энгийн хэрэглэгч /my ашиглана)
     [HttpGet]
+    [Authorize(Policy = Policies.AdminOrAbove)]
     public async Task<IActionResult> GetList([FromQuery] FeedbackFilterRequest filter)
     {
         var result = await _feedbackService.GetListAsync(filter);

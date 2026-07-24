@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { GlassPanel, Button, Spinner, EmptyState } from "@/components/ui";
 import type {
   TransferHistoryItem,
@@ -50,77 +49,109 @@ export default function ComputerHistoryPage() {
   }
 
   return (
-    <>
-      <PageHeader
-        title="Шилжүүлгийн түүх"
-        description={
-          computer ? `${computer.assetCode} · ${computer.brand} ${computer.model}` : ""
-        }
-        actions={
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => router.push(`/computers/${id}`)}
-          >
-            Буцах
-          </Button>
-        }
-      />
+    <div className="animate-float-up">
+      {/* Toolbar: буцах + компьютерийн мэдээлэл */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ArrowLeft className="w-[15px] h-[15px]" />}
+          onClick={() => router.push(`/computers/${id}`)}
+          className="!rounded-[11px]"
+        >
+          Буцах
+        </Button>
+        {computer && (
+          <span className="text-[11.5px] font-semibold text-[var(--text2)] bg-[var(--surface2)] border border-[var(--hair)] px-2.5 py-[3px] rounded-full">
+            {computer.assetCode} · {computer.brand} {computer.model}
+          </span>
+        )}
+      </div>
 
       {history.length === 0 ? (
-        <GlassPanel>
+        <GlassPanel className="!rounded-[20px]">
           <EmptyState
             icon={<HistoryIcon className="w-10 h-10" />}
             message="Шилжүүлгийн түүх алга — одоогоор бичлэг үүсээгүй байна."
           />
         </GlassPanel>
       ) : (
-        <GlassPanel>
-          <ol className="relative border-l-2 border-primary/20 ml-4 space-y-6">
-            {history.map((h, i) => (
-              <li key={h.id} className="ml-6">
-                <span className="absolute -left-[11px] flex items-center justify-center w-5 h-5 bg-primary text-white rounded-full ring-4 ring-white">
-                  <CheckCircle2 className="w-3 h-3" />
-                </span>
+        <GlassPanel className="!rounded-[20px] max-w-2xl">
+          {/* Timeline header */}
+          <div className="flex items-center gap-2 mb-[18px]">
+            <HistoryIcon className="w-[17px] h-[17px] text-[var(--primary2)]" />
+            <h3 className="m-0 text-[14.5px] font-bold text-[var(--text)]">
+              Шилжүүлгийн түүх
+            </h3>
+            <span className="text-[11px] font-bold text-[var(--primary2)] bg-[var(--ring)] px-2 py-0.5 rounded-full">
+              {history.length}
+            </span>
+          </div>
 
-                <div className="bg-white/60 backdrop-blur border border-white/70 rounded-xl p-4 shadow-sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-primary uppercase">
+          {/* Timeline */}
+          <div className="relative pl-1.5">
+            {history.map((h, i) => (
+              <div
+                key={h.id}
+                className="relative flex gap-3.5 pb-[18px] animate-fade-in"
+                style={{ animationDelay: `${i * 60}ms` }}
+              >
+                <div className="flex flex-col items-center shrink-0">
+                  <div
+                    className="w-[34px] h-[34px] rounded-full border-2 border-[var(--surface3)] flex items-center justify-center z-[1]"
+                    style={{
+                      background:
+                        "color-mix(in srgb, var(--ok) 14%, transparent)",
+                    }}
+                  >
+                    <CheckCircle2
+                      className="w-4 h-4"
+                      style={{ color: "var(--ok)" }}
+                    />
+                  </div>
+                  {i < history.length - 1 && (
+                    <div className="w-0.5 flex-1 bg-[var(--hair)] my-[3px] min-h-[14px]" />
+                  )}
+                </div>
+
+                <div className="flex-1 pb-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[13px] font-bold text-[var(--text)]">
                       Шилжүүлэг #{history.length - i}
-                    </span>
-                    <span className="text-xs text-gray-500">
+                    </div>
+                    <div className="text-[11px] text-[var(--text3)] whitespace-nowrap">
                       {formatDateTime(h.transferredAt)}
-                    </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-3 mb-3">
-                    <span className="text-sm font-medium text-gray-700">
+                  <div className="flex items-center gap-2 mt-1.5 text-[12px]">
+                    <span className="font-medium text-[var(--text2)]">
                       {h.fromUserName ?? "—"}
                     </span>
-                    <ArrowRight className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-medium text-gray-900">
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--primary2)]" />
+                    <span className="font-semibold text-[var(--text)]">
                       {h.toUserName}
                     </span>
                   </div>
 
-                  <div className="text-xs text-gray-500">
+                  <div className="text-[11px] text-[var(--text3)] mt-1">
                     Баталсан нярав:{" "}
-                    <span className="text-gray-700 font-medium">
+                    <span className="font-medium text-[var(--text2)]">
                       {h.approvedByStorekeeperName}
                     </span>
                   </div>
 
                   {h.note && (
-                    <p className="text-xs text-gray-600 italic mt-2 pt-2 border-t border-gray-100">
+                    <p className="text-[11.5px] text-[var(--text2)] italic mt-2 pt-2 border-t border-[var(--hair2)]">
                       &ldquo;{h.note}&rdquo;
                     </p>
                   )}
                 </div>
-              </li>
+              </div>
             ))}
-          </ol>
+          </div>
         </GlassPanel>
       )}
-    </>
+    </div>
   );
 }

@@ -11,19 +11,31 @@ const config: Config = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#2D2C70",
+          // Accent-aware: --primary-rgb солигдоход бүх primary utility дагана
+          DEFAULT: "rgb(var(--primary-rgb) / <alpha-value>)",
           50: "#EDEDF8",
           100: "#D5D5F0",
           200: "#ABABE1",
           300: "#8181D2",
           400: "#5757C3",
-          500: "#2D2C70",
+          500: "rgb(var(--primary-rgb) / <alpha-value>)",
           600: "#252460",
           700: "#1E1D50",
           800: "#161540",
           900: "#0F0E30",
           950: "#070720",
         },
+        primary2: "rgb(var(--primary2-rgb) / <alpha-value>)",
+        // Design semantic palette (theme-aware; rose/teal нь Tailwind-ийн
+        // стандарт scale-тэй мөргөлдөх тул var(--rose) хэлбэрээр ашиглана)
+        ok: "var(--ok)",
+        warn: "var(--warn)",
+        mut: "var(--mut)",
+      },
+      textColor: {
+        t1: "var(--text)",
+        t2: "var(--text2)",
+        t3: "var(--text3)",
       },
       backgroundColor: {
         base: "#F0F1F5",

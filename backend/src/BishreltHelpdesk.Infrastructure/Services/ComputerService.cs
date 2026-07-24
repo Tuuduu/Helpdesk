@@ -73,6 +73,7 @@ public class ComputerService : IComputerService
             RamGb = request.RamGb,
             Gpu = request.Gpu?.Trim(),
             DomainName = request.DomainName?.Trim(),
+            AssetNumber = string.IsNullOrWhiteSpace(request.AssetNumber) ? null : request.AssetNumber.Trim(),
             OwnerUserId = request.OwnerUserId,
             Position = request.Position.Trim(),
             Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim(),
@@ -104,6 +105,7 @@ public class ComputerService : IComputerService
             {
                 Id = Guid.NewGuid(),
                 Name = a.Name.Trim(),
+                AssetNumber = string.IsNullOrWhiteSpace(a.AssetNumber) ? null : a.AssetNumber.Trim(),
                 Note = string.IsNullOrWhiteSpace(a.Note) ? null : a.Note.Trim()
             });
         }
@@ -139,6 +141,7 @@ public class ComputerService : IComputerService
         computer.RamGb = request.RamGb;
         computer.Gpu = request.Gpu?.Trim();
         computer.DomainName = request.DomainName?.Trim();
+        computer.AssetNumber = string.IsNullOrWhiteSpace(request.AssetNumber) ? null : request.AssetNumber.Trim();
         computer.Position = request.Position.Trim();
         computer.Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim();
         computer.Status = request.Status;
@@ -175,6 +178,7 @@ public class ComputerService : IComputerService
                 Id = Guid.NewGuid(),
                 ComputerId = computer.Id,
                 Name = a.Name.Trim(),
+                AssetNumber = string.IsNullOrWhiteSpace(a.AssetNumber) ? null : a.AssetNumber.Trim(),
                 Note = string.IsNullOrWhiteSpace(a.Note) ? null : a.Note.Trim()
             });
         }
@@ -197,7 +201,14 @@ public class ComputerService : IComputerService
     {
         var query = _computerRepository.QueryWithIncludes();
 
-        if (_currentUser.Role != UserRole.SuperAdmin && _currentUser.Role != UserRole.Admin && _currentUser.CompanyId.HasValue)
+        // Нөөц данс нь бүх компанид нийтлэг (МТА-ийн агуулах) тул
+        // ReserveOnly хүсэлтэд компанийн хязгаарлалт тавихгүй
+        var isReserveQuery = filter.ReserveOnly == true;
+
+        if (!isReserveQuery
+            && _currentUser.Role != UserRole.SuperAdmin
+            && _currentUser.Role != UserRole.Admin
+            && _currentUser.CompanyId.HasValue)
             query = query.Where(c => c.CompanyId == _currentUser.CompanyId.Value);
         else if (filter.CompanyId.HasValue)
             query = query.Where(c => c.CompanyId == filter.CompanyId.Value);
@@ -207,6 +218,7 @@ public class ComputerService : IComputerService
             var search = filter.Search.Trim().ToLower();
             query = query.Where(c =>
                 c.AssetCode.ToLower().Contains(search) ||
+                (c.AssetNumber != null && c.AssetNumber.ToLower().Contains(search)) ||
                 c.Brand.ToLower().Contains(search) ||
                 c.Model.ToLower().Contains(search) ||
                 (c.DomainName != null && c.DomainName.ToLower().Contains(search)) ||
@@ -219,6 +231,12 @@ public class ComputerService : IComputerService
 
         if (filter.OwnerUserId.HasValue)
             query = query.Where(c => c.OwnerUserId == filter.OwnerUserId.Value);
+
+        // Нөөц данс шүүлтүүр: эзэмшигчийн IsReserveAccount-аар
+        if (filter.ReserveOnly == true)
+            query = query.Where(c => c.Owner.IsReserveAccount);
+        else if (filter.ReserveOnly == false)
+            query = query.Where(c => !c.Owner.IsReserveAccount);
 
         if (!string.IsNullOrWhiteSpace(filter.Brand))
         {
@@ -671,13 +689,22 @@ public class ComputerService : IComputerService
         if (_currentUser.Role == UserRole.SuperAdmin) return;
         if (_currentUser.Role == UserRole.Admin) return;
 
-        if (_currentUser.Role == UserRole.ITStorekeeper)
-        {
-            if (_currentUser.CompanyId == computer.CompanyId) return;
-            throw new ForbiddenException("Энэ компьютерт хандах эрхгүй байна");
-        }
-
         if (_currentUser.UserId == computer.OwnerUserId) return;
+
+        // Нөөц данс дээрх компьютер — жагсаалтын cross-company дүрэмтэй ижил:
+        // хөрөнгө харах эрхтэй рольд бүгдэд нээлттэй
+        var isReserveComputer = computer.Owner != null && computer.Owner.IsReserveAccount;
+        if (isReserveComputer
+            && (_currentUser.Role == UserRole.ITStorekeeper
+                || _currentUser.Role == UserRole.Accountant
+                || _currentUser.Role == UserRole.HRManager))
+            return;
+
+        // МТ инженер, Нягтлан — өөрийн компанийн компьютер
+        if ((_currentUser.Role == UserRole.ITStorekeeper
+                || _currentUser.Role == UserRole.Accountant)
+            && _currentUser.CompanyId == computer.CompanyId)
+            return;
 
         throw new ForbiddenException("Энэ компьютерт хандах эрхгүй байна");
     }
@@ -725,6 +752,7 @@ public class ComputerService : IComputerService
         {
             Id = c.Id,
             AssetCode = c.AssetCode,
+            AssetNumber = c.AssetNumber,
             Kind = c.Kind.ToString(),
             Brand = c.Brand,
             Model = c.Model,
@@ -776,6 +804,7 @@ public class ComputerService : IComputerService
                 {
                     Id = a.Id,
                     Name = a.Name,
+                    AssetNumber = a.AssetNumber,
                     Note = a.Note
                 }).ToList()
         };

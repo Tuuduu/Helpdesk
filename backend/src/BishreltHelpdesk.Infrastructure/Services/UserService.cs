@@ -117,6 +117,10 @@ public class UserService : IUserService
                         IsActive = u.IsActive,
                         IsGlobalApprover = u.IsGlobalApprover,
                         ShowOnLoginPage = u.ShowOnLoginPage,
+                        IsReserveAccount = u.IsReserveAccount,
+                        CanAddComputers = u.CanAddComputers,
+                        CanViewReports = u.CanViewReports,
+                        CanViewVendors = u.CanViewVendors,
                         CreatedAt = u.CreatedAt
                     })
                     .ToList()
@@ -156,7 +160,8 @@ public class UserService : IUserService
             ComputerNumber = request.ComputerNumber,
             Role = request.Role,
             IsActive = true,
-            IsGlobalApprover = request.IsGlobalApprover
+            IsGlobalApprover = request.IsGlobalApprover,
+            IsReserveAccount = request.IsReserveAccount
         };
 
         await _userRepository.AddAsync(user);
@@ -181,6 +186,19 @@ public class UserService : IUserService
         if (request.IsActive.HasValue) user.IsActive = request.IsActive.Value;
         if (request.IsGlobalApprover.HasValue) user.IsGlobalApprover = request.IsGlobalApprover.Value;
         if (request.ShowOnLoginPage.HasValue) user.ShowOnLoginPage = request.ShowOnLoginPage.Value;
+        if (request.IsReserveAccount.HasValue) user.IsReserveAccount = request.IsReserveAccount.Value;
+        if (request.CanAddComputers.HasValue) user.CanAddComputers = request.CanAddComputers.Value;
+        if (request.CanViewReports.HasValue) user.CanViewReports = request.CanViewReports.Value;
+        if (request.CanViewVendors.HasValue) user.CanViewVendors = request.CanViewVendors.Value;
+
+        // Эрхийн флагууд зөвхөн Admin/Accountant/HRManager рольд утга учиртай —
+        // бусад рольд шилжихэд автоматаар цэвэрлэнэ (SuperAdmin флаг шаардахгүй)
+        if (user.Role != UserRole.Admin && user.Role != UserRole.Accountant && user.Role != UserRole.HRManager)
+        {
+            user.CanAddComputers = false;
+            user.CanViewReports = false;
+            user.CanViewVendors = false;
+        }
 
         if (request.CompanyId.HasValue && request.CompanyId.Value != user.CompanyId)
         {
@@ -188,17 +206,13 @@ public class UserService : IUserService
                 ?? throw new BadRequestException("Компани олдсонгүй");
             user.CompanyId = request.CompanyId.Value;
             user.Company = company;
-            // Компани солигдвол хэлтсийг хүчингүй болгох (давхар компанийн хэлтэс байж болохгүй)
-            user.DepartmentId = null;
-            user.Department = null;
+            // Хэлтэс нийт компанид нийтлэг тул компани солигдоход хэвээр үлдэнэ
         }
 
         if (request.DepartmentId.HasValue)
         {
             var dept = await _context.Departments.FindAsync(request.DepartmentId.Value)
                 ?? throw new BadRequestException("Хэлтэс олдсонгүй");
-            if (dept.CompanyId != user.CompanyId)
-                throw new BadRequestException("Хэлтэс хэрэглэгчийн компанид харьяалагдахгүй байна");
             user.DepartmentId = dept.Id;
             user.Department = dept;
         }
@@ -270,6 +284,10 @@ public class UserService : IUserService
             IsActive = u.IsActive,
             IsGlobalApprover = u.IsGlobalApprover,
             ShowOnLoginPage = u.ShowOnLoginPage,
+            IsReserveAccount = u.IsReserveAccount,
+            CanAddComputers = u.CanAddComputers,
+            CanViewReports = u.CanViewReports,
+            CanViewVendors = u.CanViewVendors,
             CreatedAt = u.CreatedAt
         };
     }

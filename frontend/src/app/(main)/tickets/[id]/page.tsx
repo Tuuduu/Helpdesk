@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -10,33 +10,29 @@ import {
   Monitor,
   Briefcase,
   UserCheck,
-  Star,
-  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
 import {
   TICKET_STATUS_LABELS,
-  TICKET_STATUS_COLORS,
   TICKET_PRIORITY_LABELS,
-  TICKET_PRIORITY_COLORS,
   CALL_TYPE_LABELS,
   type TicketStatus,
+  type TicketPriority,
   type CallType,
 } from "@/lib/constants";
-import { PageHeader } from "@/components/layout/PageHeader";
 import {
   GlassPanel,
   Button,
-  Badge,
-  Select,
+  SelectMenu,
   Textarea,
   Modal,
   Spinner,
 } from "@/components/ui";
+import { FeedbackPanel } from "@/components/tickets/FeedbackPanel";
 import type { TicketResponse, TicketHistoryItem } from "@/types/ticket";
-import type { FeedbackResponse } from "@/types/feedback";
 import toast from "react-hot-toast";
 
 interface EngineerOption {
@@ -51,13 +47,38 @@ const STATUS_OPTIONS = [
   { value: "Closed", label: "Хаагдсан" },
 ];
 
+/** Дизайн: төлөв бүрийн semantic токен өнгө */
+const STATUS_TOKEN: Record<TicketStatus, string> = {
+  New: "var(--blue)",
+  Accepted: "var(--warn)",
+  InProgress: "var(--violet)",
+  Closed: "var(--ok)",
+};
+
+/** Дизайн: зэрэглэл бүрийн токен өнгө */
+const PRIORITY_TOKEN: Record<TicketPriority, string> = {
+  Low: "var(--mut)",
+  Medium: "var(--blue)",
+  High: "var(--warn)",
+  Urgent: "var(--rose)",
+};
+
+/** color-mix суурьтай pill style (дизайны хэл) */
+function pillStyle(token: string): CSSProperties {
+  return {
+    color: token,
+    background: `color-mix(in srgb, ${token} 12%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${token} 26%, transparent)`,
+  };
+}
+
 export default function TicketDetailPage({
   params,
 }: {
   params: { id: string };
 }) {
   const router = useRouter();
-  const { user, isAdminOrAbove, isSuperAdmin, isUser } = useAuth();
+  const { user, isAdminOrAbove, isSuperAdmin } = useAuth();
 
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,6 +155,9 @@ export default function TicketDetailPage({
       toast.success("Тикет таньд хуваарилагдлаа");
     } else {
       toast.error(res.errors?.[0] || "Алдаа гарлаа");
+      // Өөр хүн түрүүлж авсан байж болзошгүй — бодит төлвийг дахин татна
+      const fresh = await api.get<TicketResponse>(`/tickets/${params.id}`);
+      if (fresh.success && fresh.data) setTicket(fresh.data);
     }
     setClaimLoading(false);
   };
@@ -158,61 +182,74 @@ export default function TicketDetailPage({
 
   if (!ticket) {
     return (
-      <div className="text-center py-20 text-gray-500">
+      <div className="animate-float-up glass py-[60px] text-center text-[13px] text-t3">
         Тикет олдсонгүй
       </div>
     );
   }
 
   return (
-    <>
-      <PageHeader
-        title={ticket.ticketNumber}
-        description={ticket.title}
-        actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<ArrowLeft className="w-4 h-4" />}
-            onClick={() => router.push("/tickets")}
-          >
-            Буцах
-          </Button>
-        }
-      />
+    <div className="animate-float-up">
+      {/* Toolbar — буцах */}
+      <div className="flex items-center justify-between mb-4">
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ArrowLeft className="w-4 h-4" />}
+          onClick={() => router.push("/tickets")}
+        >
+          Буцах
+        </Button>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Status bar */}
-          <GlassPanel padding="sm">
-            <div className="flex flex-wrap items-center gap-3 p-1">
-              <Badge
-                variant="custom"
-                size="md"
-                className={TICKET_STATUS_COLORS[ticket.status]}
-              >
-                {TICKET_STATUS_LABELS[ticket.status]}
-              </Badge>
-              <Badge
-                variant="custom"
-                size="md"
-                className={TICKET_PRIORITY_COLORS[ticket.priority]}
-              >
-                {TICKET_PRIORITY_LABELS[ticket.priority]}
-              </Badge>
-              <Badge variant="neutral" size="md">
-                {CALL_TYPE_LABELS[ticket.callType as CallType]}
-              </Badge>
+        <div className="lg:col-span-2 space-y-5">
+          {/* Толгой: дугаар + pill-үүд + гарчиг + үйлдлүүд (drawer header хэв маяг) */}
+          <GlassPanel>
+            <div className="flex items-start gap-3 flex-wrap">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-[9px] flex-wrap">
+                  <span className="font-mono text-[13px] font-bold text-[var(--primary2)]">
+                    {ticket.ticketNumber}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    style={pillStyle(STATUS_TOKEN[ticket.status])}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ background: STATUS_TOKEN[ticket.status] }}
+                    />
+                    {TICKET_STATUS_LABELS[ticket.status]}
+                  </span>
+                  <span
+                    className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    style={pillStyle(PRIORITY_TOKEN[ticket.priority])}
+                  >
+                    {TICKET_PRIORITY_LABELS[ticket.priority]}
+                  </span>
+                  <span
+                    className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    style={pillStyle("var(--mut)")}
+                  >
+                    {CALL_TYPE_LABELS[ticket.callType as CallType]}
+                  </span>
+                </div>
+                <h3 className="mt-2 text-[17px] font-bold tracking-[-0.3px] leading-[1.3] text-t1">
+                  {ticket.title}
+                </h3>
+              </div>
 
               {isAdminOrAbove && ticket.status !== "Closed" && (() => {
                 const isAssignedToMe = !!user && ticket.assignedToId === user.id;
                 const isUnassigned = !ticket.assignedToId;
                 const canChangeStatus = isSuperAdmin || isAssignedToMe;
+                // Admin зөвхөн өөртөө авна; SuperAdmin бусдад хуваарилахаас гадна түргэн өөртөө авна
                 const canAssignToOthers = isSuperAdmin;
-                const canClaim = !isSuperAdmin && isUnassigned;
+                const canClaim = isUnassigned;
                 return (
-                  <div className="flex items-center gap-2 ml-auto">
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
                     {canChangeStatus && (
                       <Button
                         variant="secondary"
@@ -249,24 +286,22 @@ export default function TicketDetailPage({
                 );
               })()}
             </div>
+
+            {/* Дэлгэрэнгүй тайлбар (drawer-ийн surface2 хайрцаг) */}
+            <div className="mt-4 px-4 py-3.5 rounded-[14px] bg-[var(--surface2)] border border-[var(--hair)]">
+              <div className="text-[11px] text-t3 mb-1">Дэлгэрэнгүй тайлбар</div>
+              <p className="text-[13px] text-t2 whitespace-pre-wrap leading-[1.6]">
+                {ticket.description}
+              </p>
+            </div>
           </GlassPanel>
 
-          {/* Description */}
+          {/* Хүсэлт гаргагчийн мэдээлэл (drawer-ийн fields grid) */}
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              Дэлгэрэнгүй тайлбар
-            </h3>
-            <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
-              {ticket.description}
-            </p>
-          </GlassPanel>
-
-          {/* Requester info */}
-          <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
+            <h3 className="text-[14.5px] font-bold text-t1 mb-4">
               Хүсэлт гаргагчийн мэдээлэл
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-[18px] gap-y-[13px]">
               <InfoRow icon={User} label="Нэр" value={ticket.fullName} />
               <InfoRow icon={Building2} label="Компани" value={ticket.companyName} />
               <InfoRow icon={Phone} label="Утас" value={ticket.phoneNumber} />
@@ -281,18 +316,19 @@ export default function TicketDetailPage({
           </GlassPanel>
         </div>
 
-        {/* Sidebar — History */}
+        {/* Sidebar — History (drawer-ийн үйл явцын түүх) */}
         <div>
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
-              Түүх
-            </h3>
+            <div className="flex items-center gap-[9px] mb-3.5">
+              <Clock className="w-4 h-4 text-[var(--primary2)] shrink-0" />
+              <h3 className="text-[13.5px] font-bold text-t1 m-0">Түүх</h3>
+            </div>
             {ticket.history.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-4">
+              <p className="text-[13px] text-t3 text-center py-4">
                 Түүх байхгүй
               </p>
             ) : (
-              <div className="space-y-0">
+              <div className="pl-1">
                 {ticket.history.map((item, index) => (
                   <HistoryEntry
                     key={item.id}
@@ -304,7 +340,7 @@ export default function TicketDetailPage({
             )}
 
             {/* Meta info */}
-            <div className="mt-4 pt-4 border-t border-gray-100 space-y-2">
+            <div className="mt-4 pt-4 border-t border-[var(--hair2)] space-y-2">
               <MetaRow label="Үүсгэсэн огноо" value={formatDateTime(ticket.createdAt)} />
               {ticket.closedAt && (
                 <MetaRow label="Хаасан огноо" value={formatDateTime(ticket.closedAt)} />
@@ -322,8 +358,11 @@ export default function TicketDetailPage({
 
       {/* Feedback panel — shown when ticket is Closed */}
       {ticket.status === "Closed" && (
-        <div className="mt-6">
-          <FeedbackPanel ticketId={ticket.id} isUser={isUser} />
+        <div className="mt-5">
+          <FeedbackPanel
+            ticketId={ticket.id}
+            canRate={!!user && ticket.requestedById === user.id}
+          />
         </div>
       )}
 
@@ -347,11 +386,11 @@ export default function TicketDetailPage({
         }
       >
         <div className="space-y-4">
-          <Select
+          <SelectMenu
             label="Шинэ төлөв"
             options={STATUS_OPTIONS}
             value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as TicketStatus)}
+            onChange={(v) => setNewStatus(v as TicketStatus)}
           />
           <Textarea
             label="Тэмдэглэл"
@@ -386,7 +425,7 @@ export default function TicketDetailPage({
           </>
         }
       >
-        <Select
+        <SelectMenu
           label="Инженер сонгох"
           placeholder="Инженер сонгоно уу"
           options={engineers.map((e) => ({
@@ -394,10 +433,10 @@ export default function TicketDetailPage({
             label: e.fullName,
           }))}
           value={selectedEngineer}
-          onChange={(e) => setSelectedEngineer(e.target.value)}
+          onChange={(v) => setSelectedEngineer(v)}
         />
       </Modal>
-    </>
+    </div>
   );
 }
 
@@ -413,10 +452,16 @@ function InfoRow({
   value?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-2.5 text-sm">
-      <Icon className="w-4 h-4 text-gray-400 shrink-0" />
-      <span className="text-gray-500">{label}:</span>
-      <span className="text-gray-800 font-medium">{value || "—"}</span>
+    <div className="flex items-start gap-2.5 min-w-0">
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[var(--surface2)] border border-[var(--hair)]">
+        <Icon className="w-3.5 h-3.5 text-[var(--text3)]" />
+      </div>
+      <div className="min-w-0">
+        <div className="text-[11px] text-t3 mb-0.5">{label}</div>
+        <div className="text-[13px] font-semibold text-t1 truncate">
+          {value || "—"}
+        </div>
+      </div>
     </div>
   );
 }
@@ -429,34 +474,41 @@ function HistoryEntry({
   isLast: boolean;
 }) {
   return (
-    <div className="flex gap-3">
-      {/* Timeline line */}
-      <div className="flex flex-col items-center">
-        <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
-        {!isLast && <div className="w-px flex-1 bg-gray-200 my-1" />}
+    <div className="relative flex gap-[13px] pb-4 last:pb-1">
+      {/* Timeline тэмдэглэгээ */}
+      <div className="flex flex-col items-center shrink-0">
+        <div
+          className="w-7 h-7 rounded-full flex items-center justify-center z-[1]"
+          style={{
+            background: "color-mix(in srgb, var(--primary2) 14%, transparent)",
+          }}
+        >
+          <span
+            className="w-[9px] h-[9px] rounded-full"
+            style={{ background: "var(--primary2)" }}
+          />
+        </div>
+        {!isLast && (
+          <div className="w-[2px] flex-1 min-h-[12px] bg-[var(--hair)] my-[2px]" />
+        )}
       </div>
 
       {/* Content */}
-      <div className="pb-4 min-w-0">
-        <p className="text-sm font-medium text-gray-800">{item.action}</p>
+      <div className="flex-1 min-w-0 pb-[2px]">
+        <div className="text-[13px] font-semibold text-t1">{item.action}</div>
         {item.fromValue && item.toValue && (
-          <p className="text-xs text-gray-500 mt-0.5">
+          <div className="text-[11.5px] text-t3 mt-0.5">
             {item.fromValue} → {item.toValue}
-          </p>
+          </div>
         )}
         {!item.fromValue && item.toValue && (
-          <p className="text-xs text-gray-500 mt-0.5">{item.toValue}</p>
+          <div className="text-[11.5px] text-t3 mt-0.5">{item.toValue}</div>
         )}
         {item.note && (
-          <p className="text-xs text-gray-500 mt-0.5 italic">{item.note}</p>
+          <div className="text-xs text-t2 mt-[3px] italic">{item.note}</div>
         )}
-        <div className="flex items-center gap-2 mt-1">
-          <span className="text-[11px] text-gray-400">
-            {item.performedByName}
-          </span>
-          <span className="text-[11px] text-gray-300">
-            {formatDateTime(item.createdAt)}
-          </span>
+        <div className="text-[11.5px] text-t3 mt-0.5">
+          {item.performedByName} · {formatDateTime(item.createdAt)}
         </div>
       </div>
     </div>
@@ -465,159 +517,12 @@ function HistoryEntry({
 
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-xs">
-      <span className="text-gray-500">{label}</span>
-      <span className="text-gray-700 font-medium">{value}</span>
+    <div className="flex justify-between gap-3 text-xs">
+      <span className="text-t3">{label}</span>
+      <span className="text-t2 font-medium text-right">{value}</span>
     </div>
   );
 }
 
-// ── Feedback Panel ──────────────────────────────────────────────────
-
-function StarRating({
-  value,
-  onChange,
-  readonly = false,
-}: {
-  value: number;
-  onChange?: (v: number) => void;
-  readonly?: boolean;
-}) {
-  const [hovered, setHovered] = useState(0);
-  const active = hovered || value;
-
-  return (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          disabled={readonly}
-          onClick={() => !readonly && onChange?.(n)}
-          onMouseEnter={() => !readonly && setHovered(n)}
-          onMouseLeave={() => !readonly && setHovered(0)}
-          className={readonly ? "cursor-default" : "cursor-pointer"}
-        >
-          <Star
-            className={`w-8 h-8 transition-colors ${
-              n <= active
-                ? "fill-yellow-400 text-yellow-400"
-                : "fill-gray-200 text-gray-200"
-            }`}
-          />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const RATING_LABELS: Record<number, string> = {
-  1: "Маш муу",
-  2: "Муу",
-  3: "Дундаж",
-  4: "Сайн",
-  5: "Маш сайн",
-};
-
-function FeedbackPanel({
-  ticketId,
-  isUser,
-}: {
-  ticketId: string;
-  isUser: boolean;
-}) {
-  const [existing, setExisting] = useState<FeedbackResponse | null | undefined>(undefined);
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    api.get<FeedbackResponse | null>(`/feedback/ticket/${ticketId}`).then((res) => {
-      if (res.success) setExisting(res.data ?? null);
-    });
-  }, [ticketId]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (rating === 0) {
-      toast.error("Үнэлгээ өгнө үү");
-      return;
-    }
-    setSubmitting(true);
-    const res = await api.post<FeedbackResponse>("/feedback", {
-      ticketId,
-      rating,
-      comment: comment || undefined,
-    });
-    if (res.success && res.data) {
-      setExisting(res.data);
-      toast.success("Үнэлгээ амжилттай илгээгдлээ");
-    } else {
-      toast.error(res.errors?.[0] || res.message || "Алдаа гарлаа");
-    }
-    setSubmitting(false);
-  };
-
-  // Loading
-  if (existing === undefined) return null;
-
-  // Already submitted — show read-only
-  if (existing !== null) {
-    return (
-      <GlassPanel>
-        <div className="flex items-center gap-2 mb-4">
-          <CheckCircle2 className="w-5 h-5 text-green-500" />
-          <h3 className="text-sm font-semibold text-gray-900">Таны үнэлгээ</h3>
-        </div>
-        <div className="flex flex-col items-center gap-3 py-2">
-          <StarRating value={existing.rating} readonly />
-          <p className="text-sm font-medium text-gray-700">
-            {RATING_LABELS[existing.rating]}
-          </p>
-          {existing.comment && (
-            <p className="text-sm text-gray-500 text-center max-w-md">
-              &ldquo;{existing.comment}&rdquo;
-            </p>
-          )}
-          <p className="text-xs text-gray-400">{formatDateTime(existing.createdAt)}</p>
-        </div>
-      </GlassPanel>
-    );
-  }
-
-  // Not yet submitted — show form only for User role
-  if (!isUser) return null;
-
-  return (
-    <GlassPanel>
-      <h3 className="text-sm font-semibold text-gray-900 mb-1">
-        Үйлчилгээний үнэлгээ
-      </h3>
-      <p className="text-xs text-gray-500 mb-5">
-        Манай үйлчилгээнд дүгнэлт өгснөөр бид цаашид илүү сайжирч чадна.
-      </p>
-      <form onSubmit={handleSubmit}>
-        <div className="flex flex-col items-center gap-3 mb-5">
-          <StarRating value={rating} onChange={setRating} />
-          {rating > 0 && (
-            <p className="text-sm font-medium text-gray-600">
-              {RATING_LABELS[rating]}
-            </p>
-          )}
-        </div>
-        <Textarea
-          label="Сэтгэгдэл (заавал биш)"
-          placeholder="Үйлчилгээний талаар дэлгэрэнгүй бичнэ үү..."
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          rows={3}
-        />
-        <div className="mt-4">
-          <Button type="submit" loading={submitting} disabled={rating === 0}>
-            Үнэлгээ илгээх
-          </Button>
-        </div>
-      </form>
-    </GlassPanel>
-  );
-}
+// FeedbackPanel — дундын компонент (@/components/tickets/FeedbackPanel),
+// drawer болон энэ хуудас хоёуланд ашиглагдана.

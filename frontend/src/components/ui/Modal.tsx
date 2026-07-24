@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,10 @@ export function Modal({
   children,
   footer,
 }: ModalProps) {
+  // Portal-д зориулж client дээр mount болсныг хянана
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const handleEscape = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -48,51 +53,83 @@ export function Modal({
     };
   }, [open, handleEscape]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
-      {/* Backdrop */}
+  // transform-той ancestor (animate-float-up хуудсууд) дотор fixed нь хашигдах тул
+  // modal-ыг document.body руу portal-оор гаргана
+  return createPortal(
+    <div className="fixed inset-0 z-modal flex items-center justify-center p-6">
+      {/* Backdrop (дизайн: бүдэг бараан + blur) */}
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 animate-fade-in"
+        style={{
+          background: "rgba(10,10,28,.5)",
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+        }}
         onClick={onClose}
       />
 
-      {/* Panel */}
+      {/* Panel (дизайн: radius 24, surface3, slideUp) */}
       <div
-        className={cn(
-          "relative w-full glass-elevated p-6 animate-scale-in",
-          sizeClasses[size]
-        )}
+        className={cn("relative w-full max-h-[90vh] flex flex-col", sizeClasses[size])}
+        style={{
+          borderRadius: 24,
+          background: "var(--surface3)",
+          backdropFilter: "blur(30px) saturate(1.5)",
+          WebkitBackdropFilter: "blur(30px) saturate(1.5)",
+          border: "1px solid var(--glass-hi)",
+          boxShadow: "var(--shadow-lg)",
+          animation: "slideUp .35s cubic-bezier(.2,.8,.2,1) both",
+        }}
       >
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+        <div
+          className="flex items-start gap-3 px-6 pt-[22px] pb-[18px] border-b"
+          style={{ borderColor: "var(--hair2)" }}
+        >
+          <div className="flex-1 min-w-0">
+            <h2
+              className="text-[17px] font-bold tracking-[-0.3px]"
+              style={{ color: "var(--text)" }}
+            >
+              {title}
+            </h2>
             {description && (
-              <p className="text-sm text-gray-500 mt-1">{description}</p>
+              <p className="text-sm mt-1" style={{ color: "var(--text2)" }}>
+                {description}
+              </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--surface)]"
+            style={{
+              border: "1px solid var(--hair)",
+              background: "var(--surface2)",
+              color: "var(--text2)",
+            }}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
+        <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+          <div
+            className="flex items-center justify-end gap-3 px-6 py-4 border-t"
+            style={{ borderColor: "var(--hair2)" }}
+          >
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

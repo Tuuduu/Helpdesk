@@ -17,8 +17,8 @@ import {
   COMPUTER_KIND_LABELS,
   type ComputerKind,
 } from "@/lib/constants";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { GlassPanel, Button, Input, Select, SearchableSelect } from "@/components/ui";
+import { RoleGuard } from "@/components/shared/RoleGuard";
 import { StorageInputList } from "@/components/computers/StorageInputList";
 import { MacAddressInputList } from "@/components/computers/MacAddressInputList";
 import { AccessoryInputList } from "@/components/computers/AccessoryInputList";
@@ -29,7 +29,6 @@ import type {
   ComputerMacAddressInput,
   ComputerAccessoryInput,
 } from "@/types/computer";
-import type { PagedResult } from "@/types/api";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -62,6 +61,7 @@ export default function NewComputerPage() {
   const [department, setDepartment] = useState("");
   const [companyDepartments, setCompanyDepartments] = useState<{ id: string; name: string }[]>([]);
   const [brand, setBrand] = useState("");
+  const [assetNumber, setAssetNumber] = useState("");
   const [model, setModel] = useState("");
   const [monitor, setMonitor] = useState("");
   const [cpu, setCpu] = useState("");
@@ -89,18 +89,15 @@ export default function NewComputerPage() {
   }, []);
 
   // Load users for selected company
+  // (colleagues endpoint — Admin биш ч компьютер нэмэх эрхтэй хэрэглэгчдэд нээлттэй)
   useEffect(() => {
     if (!companyId) {
       setUsers([]);
       return;
     }
     async function loadUsers() {
-      const res = await api.get<PagedResult<UserOption>>("/users", {
-        companyId,
-        pageSize: 200,
-        isActive: true,
-      });
-      if (res.success && res.data) setUsers(res.data.items);
+      const res = await api.get<UserOption[]>("/users/colleagues", { companyId });
+      if (res.success && res.data) setUsers(res.data);
     }
     loadUsers();
   }, [companyId]);
@@ -113,16 +110,10 @@ export default function NewComputerPage() {
     if (owner?.departmentName && !department) setDepartment(owner.departmentName);
   }, [ownerUserId, users, position, department]);
 
-  // Тухайн компанийн хэлтсүүдийг ачаалах
+  // Хэлтэс нийт компанид нийтлэг тул нэг удаа ачаална
   useEffect(() => {
-    if (!companyId) {
-      setCompanyDepartments([]);
-      return;
-    }
     api
-      .get<{ id: string; name: string; companyId: string }[]>("/departments", {
-        companyId,
-      })
+      .get<{ id: string; name: string }[]>("/departments")
       .then((res) => {
         if (res.success && res.data) {
           setCompanyDepartments(
@@ -130,7 +121,7 @@ export default function NewComputerPage() {
           );
         }
       });
-  }, [companyId]);
+  }, []);
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -198,6 +189,7 @@ export default function NewComputerPage() {
     const body: CreateComputerRequest = {
       kind,
       brand,
+      assetNumber: assetNumber.trim() || undefined,
       model,
       monitor: monitor || undefined,
       cpu,
@@ -237,16 +229,25 @@ export default function NewComputerPage() {
   };
 
   return (
-    <>
-      <PageHeader
-        title="Шинэ компьютер бүртгэх"
-        description="Хатуу хангамж, эзэмшигч, хадгалах төхөөрөмж"
-      />
+    <RoleGuard
+      roles={["SuperAdmin", "Admin", "Accountant", "HRManager"]}
+      permission="canAddComputers"
+    >
+    <div className="animate-float-up">
+      {/* Toolbar: гарчиг */}
+      <div className="flex flex-wrap items-center gap-3 mx-0.5 mb-4">
+        <h3 className="m-0 text-base font-bold text-[var(--text)] tracking-[-0.3px]">
+          Шинэ компьютер бүртгэх
+        </h3>
+        <span className="text-[11.5px] font-semibold text-[var(--text2)] bg-[var(--surface2)] border border-[var(--hair)] px-2.5 py-[3px] rounded-full">
+          Хатуу хангамж, эзэмшигч, хадгалах төхөөрөмж
+        </span>
+      </div>
 
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Эзэмшил
             </h3>
             <div className="space-y-4">
@@ -257,6 +258,7 @@ export default function NewComputerPage() {
                 onChange={(val) => {
                   setCompanyId(val);
                   setOwnerUserId("");
+                  // Хэлтэс эзэмшигчээс автомат бөглөгддөг тул эзэмшигч арилахад цэвэрлэнэ
                   setDepartment("");
                 }}
                 placeholder="Компани сонгох"
@@ -303,7 +305,7 @@ export default function NewComputerPage() {
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                   />
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-[11px] text-[var(--text3)] mt-1">
                     Эзэмшигч сонгоход хэлтэс автомат бөглөгдөнө
                   </p>
                 </div>
@@ -313,14 +315,14 @@ export default function NewComputerPage() {
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                   placeholder="Жишээ: НББ"
-                  helperText="Энэ компанид хэлтэс бүртгэгдээгүй байна"
+                  helperText="Хэлтэс бүртгэгдээгүй байна"
                 />
               )}
             </div>
           </GlassPanel>
 
           <GlassPanel>
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Сүлжээ
             </h3>
             <div className="space-y-4">
@@ -334,14 +336,14 @@ export default function NewComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Тоног төхөөрөмж
             </h3>
 
             {/* Kind selector — Суурин / Зөөврийн */}
             <div className="mb-5">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Тип <span className="text-red-500">*</span>
+              <label className="block text-[12px] font-semibold text-[var(--text2)] mb-2">
+                Тип <span className="text-[var(--rose)]">*</span>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 {(["Desktop", "Laptop"] as ComputerKind[]).map((k) => {
@@ -355,26 +357,30 @@ export default function NewComputerPage() {
                       className={cn(
                         "flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all text-left",
                         selected
-                          ? "border-primary bg-primary/5 shadow-sm"
-                          : "border-gray-200 bg-white hover:border-primary/50"
+                          ? "border-[var(--primary)] bg-[var(--ring)] shadow-sm"
+                          : "border-[var(--hair)] bg-[var(--surface2)] hover:border-[var(--primary2)]"
                       )}
                     >
                       <Icon
                         className={cn(
                           "w-6 h-6",
-                          selected ? "text-primary" : "text-gray-400"
+                          selected
+                            ? "text-[var(--primary2)]"
+                            : "text-[var(--text3)]"
                         )}
                       />
                       <div>
                         <div
                           className={cn(
                             "text-sm font-semibold",
-                            selected ? "text-primary" : "text-gray-700"
+                            selected
+                              ? "text-[var(--primary2)]"
+                              : "text-[var(--text2)]"
                           )}
                         >
                           {COMPUTER_KIND_LABELS[k]}
                         </div>
-                        <div className="text-[11px] text-gray-500">
+                        <div className="text-[11px] text-[var(--text3)]">
                           {k === "Desktop"
                             ? "Workstation, Tower"
                             : "Laptop, Notebook"}
@@ -386,6 +392,12 @@ export default function NewComputerPage() {
               </div>
             </div>
 
+            <Input
+              label="Хөрөнгийн дугаар (санхүү)"
+              value={assetNumber}
+              onChange={(e) => setAssetNumber(e.target.value)}
+              placeholder="Ж: ХД-2026-0042 (заавал биш)"
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Брэнд"
@@ -432,10 +444,10 @@ export default function NewComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">
               MAC хаягууд
             </h3>
-            <p className="text-xs text-gray-500 mb-3">
+            <p className="text-[12px] text-[var(--text2)] mb-3">
               LAN, Wi-Fi, Bluetooth гэх мэт олон сүлжээний интерфэйс байж болно.
               ⭐ товч дарж үндсэн MAC-ыг сонгоно уу.
             </p>
@@ -446,17 +458,17 @@ export default function NewComputerPage() {
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-4">
               Хадгалах төхөөрөмж
             </h3>
             <StorageInputList storages={storages} onChange={setStorages} />
           </GlassPanel>
 
           <GlassPanel className="lg:col-span-2">
-            <h3 className="text-sm font-semibold text-gray-900 mb-1">
+            <h3 className="text-[14.5px] font-bold text-[var(--text)] mb-1">
               Дагалдах хэрэгсэл
             </h3>
-            <p className="text-xs text-gray-500 mb-3">
+            <p className="text-[12px] text-[var(--text2)] mb-3">
               Хулгана, гар, цүнх, чихэвч, цэнэглэгч гэх мэт компьютертэй
               хамт дагалдах эд зүйлсийг бүртгэнэ үү (заавал биш).
             </p>
@@ -466,14 +478,21 @@ export default function NewComputerPage() {
           <GlassPanel className="lg:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="text-[14.5px] font-bold text-[var(--text)]">
                   Зураг (заавал биш)
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-[11px] text-[var(--text3)] mt-0.5">
                   jpg/png/webp · 5MB-аас бага · эхний зураг үндсэн болно
                 </p>
               </div>
-              <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/10 text-primary text-sm font-medium hover:bg-primary/15">
+              <label
+                className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-[11px] text-[12.5px] font-semibold transition-all hover:brightness-110"
+                style={{
+                  background:
+                    "color-mix(in srgb, var(--primary) 10%, transparent)",
+                  color: "var(--primary2)",
+                }}
+              >
                 <Upload className="w-4 h-4" />
                 Зураг сонгох
                 <input
@@ -490,7 +509,7 @@ export default function NewComputerPage() {
             </div>
 
             {images.length === 0 ? (
-              <div className="border-2 border-dashed border-gray-200 rounded-xl py-10 flex flex-col items-center text-gray-400">
+              <div className="border-2 border-dashed border-[var(--hair)] rounded-[14px] py-10 flex flex-col items-center text-[var(--text3)]">
                 <ImageIcon className="w-10 h-10 mb-2 opacity-50" />
                 <p className="text-xs">Зураг сонгож амжаагүй байна</p>
               </div>
@@ -499,7 +518,7 @@ export default function NewComputerPage() {
                 {imagePreviews.map((src, i) => (
                   <div
                     key={i}
-                    className="relative group aspect-square rounded-lg overflow-hidden border border-gray-200"
+                    className="relative group aspect-square rounded-[12px] overflow-hidden border border-[var(--hair)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -508,14 +527,18 @@ export default function NewComputerPage() {
                       className="w-full h-full object-cover"
                     />
                     {i === 0 && (
-                      <span className="absolute top-1 left-1 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                      <span
+                        className="absolute top-1 left-1 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+                        style={{ background: "var(--warn)" }}
+                      >
                         Үндсэн
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => removeImage(i)}
-                      className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-1 right-1 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                      style={{ background: "var(--rose)" }}
                       aria-label="Хасах"
                     >
                       <X className="w-3 h-3" />
@@ -530,7 +553,7 @@ export default function NewComputerPage() {
           </GlassPanel>
         </div>
 
-        <div className="flex items-center gap-3 mt-6">
+        <div className="flex items-center gap-3 mt-5">
           <Button type="submit" loading={loading}>
             Бүртгэх
           </Button>
@@ -539,6 +562,7 @@ export default function NewComputerPage() {
           </Button>
         </div>
       </form>
-    </>
+    </div>
+    </RoleGuard>
   );
 }
