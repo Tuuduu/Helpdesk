@@ -9,7 +9,9 @@ public interface ITicketService
     Task<PublicTicketResponse> CreatePublicAsync(PublicTicketRequest request);
     Task<TicketResponse> GetByIdAsync(Guid id);
     Task<PagedResult<TicketListItem>> GetListAsync(TicketFilterRequest filter);
-    Task<PagedResult<TicketListItem>> GetMyTicketsAsync(Guid userId, PagedRequest request);
+    /// <summary>Хэрэглэгчийн өөрийн үүсгэсэн тикетүүд — жагсаалттай ижил шүүлтүүрээр
+    /// (төлөв, хайлт, эрэмбэ) шүүгдэнэ.</summary>
+    Task<PagedResult<TicketListItem>> GetMyTicketsAsync(Guid userId, TicketFilterRequest request);
     Task<TicketResponse> UpdateStatusAsync(Guid id, UpdateTicketStatusRequest request);
     Task<TicketResponse> AssignAsync(Guid id, AssignTicketRequest request);
     Task DeleteAsync(Guid id);

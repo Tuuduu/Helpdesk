@@ -54,6 +54,18 @@ public class SignalRRealtimeNotifier : IRealtimeNotifier
         }
     }
 
+    public async Task AcStatusChangedAsync()
+    {
+        try
+        {
+            await _hub.Clients.All.SendAsync("ac-status-changed");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SignalR ac-status-changed илгээхэд алдаа");
+        }
+    }
+
     public async Task NotificationAddedAsync(Guid recipientId)
     {
         try

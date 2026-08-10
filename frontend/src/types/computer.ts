@@ -131,6 +131,8 @@ export interface ComputerListItem {
 
 export interface ComputerResponse extends ComputerListItem {
   ownerUserId: string;
+  /** Эзэмшигч нь нөөц данс эсэх */
+  ownerIsReserveAccount?: boolean;
   companyId: string;
   /** Санхүүгийн хөрөнгийн дугаар */
   assetNumber?: string;

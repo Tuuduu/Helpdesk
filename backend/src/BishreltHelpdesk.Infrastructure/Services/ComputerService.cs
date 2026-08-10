@@ -764,6 +764,7 @@ public class ComputerService : IComputerService
             DomainName = c.DomainName,
             OwnerUserId = c.OwnerUserId,
             OwnerName = c.Owner?.FullName ?? "",
+            OwnerIsReserveAccount = c.Owner?.IsReserveAccount ?? false,
             Position = c.Position,
             Department = c.Department,
             CompanyId = c.CompanyId,

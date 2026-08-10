@@ -10,6 +10,7 @@ import { Topbar } from "@/components/layout/Topbar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Spinner } from "@/components/ui";
 import { useNotificationSound } from "@/hooks/useNotificationSound";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 function MainLayoutContent({ children }: { children: React.ReactNode }) {
   const { isCollapsed } = useSidebar();
@@ -18,6 +19,8 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Шинэ мэдэгдэл (шинэ тикет орсныг оруулаад) ирэхэд iPhone-маягийн дуут дохио
   useNotificationSound();
+  // Browser tab-ийн гарчгийг идэвхтэй хуудсаар солино
+  useDocumentTitle();
 
   if (isLoading) {
     return (

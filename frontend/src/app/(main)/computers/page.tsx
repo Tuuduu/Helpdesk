@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, type CSSProperties } from "react";
+import { useDebounced } from "@/hooks/useDebounced";
 import { useRouter } from "next/navigation";
 import {
   Monitor,
@@ -144,6 +145,8 @@ export default function ComputersListPage() {
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
+  // Үсэг бүрээр биш, бичихээ зогсоход л хайна
+  const debouncedSearch = useDebounced(search);
   const [statusFilter, setStatusFilter] = useState<ComputerStatus | "">("");
   const [page, setPage] = useState(1);
 
@@ -219,8 +222,8 @@ export default function ComputersListPage() {
     if (scope === "mine") {
       const res = await api.get<ComputerListItem[]>("/computers/me");
       let items = res.success && res.data ? res.data : [];
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
+      if (debouncedSearch.trim()) {
+        const q = debouncedSearch.trim().toLowerCase();
         items = items.filter(
           (c) =>
             c.assetCode.toLowerCase().includes(q) ||
@@ -239,7 +242,7 @@ export default function ComputersListPage() {
       page,
       pageSize: 12,
     };
-    if (search.trim()) params.search = search.trim();
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (statusFilter) params.status = statusFilter;
     if (scope === "company") params.companyId = user.companyId;
     if (scope === "reserve") params.reserveOnly = true;
@@ -250,15 +253,13 @@ export default function ComputersListPage() {
     );
     if (res.success && res.data) setData(res.data);
     setLoading(false);
-  }, [scope, page, search, statusFilter, user]);
+  }, [scope, page, debouncedSearch, statusFilter, user]);
 
   useEffect(() => {
     fetchList();
   }, [fetchList]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [scope, search, statusFilter]);
+  // Санамж: хуудсын reset-ийг scope/шүүлтүүрийн handler дотор хийнэ
 
   const isCardView = scope === "mine" || scope === "reserve";
   const items = scope === "mine" ? mineItems : data?.items ?? [];
@@ -405,7 +406,7 @@ export default function ComputersListPage() {
           return (
             <button
               key={s.key}
-              onClick={() => setScope(s.key)}
+              onClick={() => { setScope(s.key); setPage(1); }}
               className="text-left rounded-[18px] p-[18px] transition-transform hover:-translate-y-[3px]"
               style={cardStyle}
             >
@@ -506,7 +507,7 @@ export default function ComputersListPage() {
           <Search className="w-4 h-4 shrink-0 text-[var(--text3)]" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Код, брэнд хайх..."
             className="flex-1 min-w-0 bg-transparent border-none outline-none text-[12.5px] text-t1 placeholder:text-[var(--text3)]"
           />
@@ -519,7 +520,7 @@ export default function ComputersListPage() {
             return (
               <button
                 key={ch.value}
-                onClick={() => setStatusFilter(on ? "" : ch.value)}
+                onClick={() => { setStatusFilter(on ? "" : ch.value); setPage(1); }}
                 className="inline-flex items-center gap-1.5 px-[11px] py-[5px] rounded-full text-[11.5px] font-semibold transition-colors"
                 style={
                   on

@@ -103,6 +103,20 @@ async function request<T>(
     "Content-Type": "application/json",
   };
 
+  // Хуудас дахин ачаалсны дараа accessToken санах ойд байхгүй ч refreshToken
+  // байвал баталгаатай 401 идэхийн оронд шууд refresh хийнэ (нэг round-trip хэмнэнэ)
+  if (
+    !accessToken &&
+    typeof window !== "undefined" &&
+    localStorage.getItem("refreshToken")
+  ) {
+    try {
+      await handleTokenRefresh();
+    } catch {
+      /* доорх 401 урсгал үлдсэн ажлыг хийнэ */
+    }
+  }
+
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
@@ -147,11 +161,42 @@ async function request<T>(
   return json;
 }
 
+/**
+ * Нэг мөчид давхардсан ижил GET хүсэлтүүдийг нэгтгэнэ (in-flight dedupe).
+ *
+ * Ингэснээр: React StrictMode-ийн давхар mount, sidebar+topbar зэрэг өөр
+ * компонентууд ижил өгөгдөл татах, realtime event-д олон сонсогч зэрэг
+ * refetch хийх — эдгээр бүгд нэг сүлжээний хүсэлт болно.
+ *
+ * Санамж: зөвхөн ХАРАХ хугацаанд (promise дуусаагүй байхад) нэгтгэнэ. Кэш
+ * ХИЙХГҮЙ тул мутацийн дараах refetch үргэлж шинэ өгөгдөл авна (хуучрахгүй).
+ */
+const inflightGets = new Map<string, Promise<ApiResponse<unknown>>>();
+
+function dedupedGet<T>(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined>
+): Promise<ApiResponse<T>> {
+  const key = buildUrl(path, params);
+  const existing = inflightGets.get(key);
+  if (existing) {
+    // Дугтуйг гүехэн хуулж буцаана — дуудагчид бие биенийхээ обьектыг өөрчлөхгүй
+    return existing.then((r) => ({ ...r }) as ApiResponse<T>);
+  }
+
+  const p = request<T>("GET", path, { params }).finally(() => {
+    inflightGets.delete(key);
+  }) as Promise<ApiResponse<unknown>>;
+
+  inflightGets.set(key, p);
+  return p.then((r) => ({ ...r }) as ApiResponse<T>);
+}
+
 export const api = {
   get: <T>(
     path: string,
     params?: Record<string, string | number | boolean | undefined>
-  ) => request<T>("GET", path, { params }),
+  ) => dedupedGet<T>(path, params),
 
   post: <T>(path: string, data?: unknown) =>
     request<T>("POST", path, { data }),

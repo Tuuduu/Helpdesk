@@ -18,4 +18,7 @@ public interface IRealtimeNotifier
     /// <summary>Тухайн хэрэглэгчид ШИНЭ мэдэгдэл ирсэн — дуут мэдэгдэлд зориулж
     /// (зөвхөн үүсгэх үед; уншсан тэмдэглэхэд дуугаргахгүй)</summary>
     Task NotificationAddedAsync(Guid recipientId);
+
+    /// <summary>Серверийн өрөөний агааржуулагчийн төлөв шинэчлэгдсэн — бүх клиентэд</summary>
+    Task AcStatusChangedAsync();
 }

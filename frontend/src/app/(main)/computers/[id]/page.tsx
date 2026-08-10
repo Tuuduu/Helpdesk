@@ -14,10 +14,11 @@ import {
   ArrowLeftRight,
   Wrench,
   Archive,
+  Warehouse,
   Star,
   X,
 } from "lucide-react";
-import { Modal, Textarea } from "@/components/ui";
+import { Modal, Textarea, SelectMenu } from "@/components/ui";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
 import { api, getAccessToken } from "@/lib/api";
@@ -49,6 +50,14 @@ import {
   type ProcessRequestListItem,
   type ProcessRequestStatus,
 } from "@/types/computerProcess";
+
+/** /users/reserve-accounts-ийн буцаах бүтэц */
+interface ReserveAccountOption {
+  id: string;
+  fullName: string;
+  companyId: string;
+  companyName: string;
+}
 
 /** Дизайн: статус → семантик токен */
 const STATUS_TOKEN: Record<ComputerStatus, string> = {
@@ -133,6 +142,14 @@ export default function ComputerDetailPage() {
 
   // Process түүх (Засвар + Акт)
   const [processes, setProcesses] = useState<ProcessRequestListItem[]>([]);
+
+  // Супер админ: шууд нөөц данс руу шилжүүлэх modal
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveAccounts, setReserveAccounts] = useState<ReserveAccountOption[]>([]);
+  const [reserveUserId, setReserveUserId] = useState("");
+  const [reserveReason, setReserveReason] = useState("");
+  const [reserveSubmitting, setReserveSubmitting] = useState(false);
+  const [reserveLoading, setReserveLoading] = useState(false);
 
   const fetchComputer = useCallback(async () => {
     setLoading(true);
@@ -242,6 +259,49 @@ export default function ComputerDetailPage() {
     setProcessSubmitting(false);
   };
 
+  const openReserveModal = async () => {
+    setReserveOpen(true);
+    setReserveReason("");
+    setReserveUserId("");
+    setReserveLoading(true);
+    const res = await api.get<ReserveAccountOption[]>("/users/reserve-accounts");
+    if (res.success && res.data) {
+      setReserveAccounts(res.data);
+      // Компьютерийн компанийн нөөц дансыг эхэнд нь автоматаар сонгоно
+      const sameCompany = res.data.find((a) => a.companyId === computer.companyId);
+      setReserveUserId(sameCompany?.id ?? res.data[0]?.id ?? "");
+    } else {
+      toast.error(res.errors?.[0] || "Нөөц данс уншиж чадсангүй");
+    }
+    setReserveLoading(false);
+  };
+
+  const submitReserveTransfer = async () => {
+    if (!reserveUserId) {
+      toast.error("Нөөц данс сонгоно уу");
+      return;
+    }
+    if (!reserveReason.trim()) {
+      toast.error("Шалтгаанаа бичнэ үү");
+      return;
+    }
+    setReserveSubmitting(true);
+    const res = await api.post("/computer-transfers/direct-to-reserve", {
+      computerId: id,
+      toUserId: reserveUserId,
+      reason: reserveReason.trim(),
+    });
+    if (res.success) {
+      toast.success("Компьютер нөөц данс руу шилжлээ");
+      setReserveOpen(false);
+      setReserveReason("");
+      fetchComputer();
+    } else {
+      toast.error(res.errors?.[0] || "Алдаа");
+    }
+    setReserveSubmitting(false);
+  };
+
   const kind = (computer.kind ?? "Desktop") as ComputerKind;
   const [gA, gB] = KIND_GRADIENT[kind];
   const KindIcon = kind === "Laptop" ? Laptop : MonitorIcon;
@@ -303,6 +363,16 @@ export default function ComputerDetailPage() {
         )}
         {isSuperAdmin && (
           <>
+            {/* Нөөцөд байхгүй, идэвхтэй компьютерийг шууд нөөцөд буцаах */}
+            {!computer.ownerIsReserveAccount && computer.status === "Active" && (
+              <Button
+                variant="secondary"
+                icon={<Warehouse className="w-4 h-4" />}
+                onClick={openReserveModal}
+              >
+                Нөөц рүү шилжүүлэх
+              </Button>
+            )}
             <Button
               variant="secondary"
               icon={<Edit className="w-4 h-4" />}
@@ -694,6 +764,78 @@ export default function ComputerDetailPage() {
                 ? "Жишээ: Дэлгэц асахгүй болсон, хатуу диск алдаа гаргаж буй..."
                 : "Жишээ: Уртын хугацааны эвдрэл, хуучирсан..."
             }
+            required
+          />
+        </div>
+      </Modal>
+
+      {/* Супер админ: батлах урсгалгүйгээр шууд нөөц данс руу */}
+      <Modal
+        open={reserveOpen}
+        onClose={() => setReserveOpen(false)}
+        title="Нөөц данс руу шилжүүлэх"
+        size="md"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setReserveOpen(false)}
+              disabled={reserveSubmitting}
+            >
+              Цуцлах
+            </Button>
+            <Button
+              onClick={submitReserveTransfer}
+              loading={reserveSubmitting}
+              disabled={reserveLoading || reserveAccounts.length === 0}
+            >
+              Шилжүүлэх
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div
+            className="border rounded-[12px] p-3 text-xs text-[var(--text2)]"
+            style={{
+              background: "color-mix(in srgb, var(--warn) 8%, transparent)",
+              borderColor: "color-mix(in srgb, var(--warn) 24%, transparent)",
+            }}
+          >
+            <b className="text-[var(--text)]">Анхаар:</b> Энэ үйлдэл батлах
+            урсгал дамжихгүй. {computer.assetCode} компьютер{" "}
+            <b className="text-[var(--text)]">{computer.ownerName}</b>-с шууд
+            сонгосон нөөц данс руу шилжиж, эзэмшигч нь тухайн даруй солигдоно.
+          </div>
+
+          {reserveLoading ? (
+            <div className="flex justify-center py-4">
+              <Spinner />
+            </div>
+          ) : reserveAccounts.length === 0 ? (
+            <div className="text-[13px] text-[var(--text2)] text-center py-4">
+              Идэвхтэй нөөц данс алга. Тохиргоо → Хэрэглэгч хэсэгт нөөц данс
+              үүсгэнэ үү.
+            </div>
+          ) : (
+            <SelectMenu
+              label="Хүлээн авах нөөц данс"
+              value={reserveUserId}
+              onChange={setReserveUserId}
+              options={reserveAccounts.map((a) => ({
+                value: a.id,
+                label: `${a.fullName} — ${a.companyName}`,
+              }))}
+              required
+            />
+          )}
+
+          <Textarea
+            label="Шилжүүлэх шалтгаан"
+            value={reserveReason}
+            onChange={(e) => setReserveReason(e.target.value)}
+            rows={3}
+            placeholder="Жишээ: Ажилтан ажлаас гарсан тул нөөцөд хүлээлгэн өглөө"
             required
           />
         </div>

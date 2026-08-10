@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, type CSSProperties } from "react";
+import { useDebounced } from "@/hooks/useDebounced";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -116,6 +117,9 @@ export default function TicketsPage() {
   // Тикетийн баруун слайд drawer
   const [drawerId, setDrawerId] = useState<string | null>(null);
 
+  // Үсэг бүрээр биш, бичихээ зогсоход л хайна
+  const debouncedSearch = useDebounced(search);
+
   const fetchTickets = useCallback(
     async (silent = false) => {
       // silent = ард талын автомат шинэчлэлт (spinner үзүүлэхгүй)
@@ -126,7 +130,7 @@ export default function TicketsPage() {
         sortBy,
         sortDescending: sortDesc,
       };
-      if (search.trim()) params.search = search.trim();
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       if (statusFilter) params.status = statusFilter;
 
       const endpoint = isAdminOrAbove ? "/tickets" : "/tickets/my";
@@ -137,7 +141,7 @@ export default function TicketsPage() {
       }
       setLoading(false);
     },
-    [page, sortBy, sortDesc, search, statusFilter, isAdminOrAbove]
+    [page, sortBy, sortDesc, debouncedSearch, statusFilter, isAdminOrAbove]
   );
 
   useEffect(() => {
@@ -155,10 +159,8 @@ export default function TicketsPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [fetchTickets]);
 
-  // Reset page when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [search, statusFilter]);
+  // Санамж: шүүлтүүр солигдоход хуудсыг ТУХАЙН handler дотор нь 1 болгоно
+  // (нэг render-т багцлагдаж, хуучин хуудсаар нэмэлт хүсэлт явахгүй)
 
   const handleSort = (key: string) => {
     if (sortBy === key) {
@@ -183,7 +185,10 @@ export default function TicketsPage() {
               <button
                 key={opt.value || "all"}
                 type="button"
-                onClick={() => setStatusFilter(opt.value)}
+                onClick={() => {
+                  setStatusFilter(opt.value);
+                  setPage(1);
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12.5px] font-semibold transition-all",
                   active
@@ -224,7 +229,10 @@ export default function TicketsPage() {
           <Search className="w-4 h-4 text-[var(--text3)] shrink-0" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Дугаар, гарчиг, нэрээр хайх..."
             className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-t1 placeholder:text-[var(--text3)]"
           />
@@ -238,6 +246,7 @@ export default function TicketsPage() {
             onClick={() => {
               setSearch("");
               setStatusFilter("");
+              setPage(1);
             }}
           >
             Цэвэрлэх

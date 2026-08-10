@@ -9,6 +9,7 @@ import { getPageMeta } from "@/lib/constants";
 import { useRealtime } from "@/hooks/useRealtime";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
+import { AcStatusIndicator } from "@/components/monitoring/AcStatusIndicator";
 import type { PagedResult } from "@/types/api";
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -75,6 +76,8 @@ export function Topbar() {
 
       <div className="flex-1" />
 
+      {/* Серверийн өрөөний агааржуулагч — Admin+ дээр байнга харагдана */}
+      <AcStatusIndicator />
       <SearchBar />
       <ThemeToggle />
       <NotificationBell />

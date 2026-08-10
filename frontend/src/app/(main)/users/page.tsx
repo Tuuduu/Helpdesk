@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useDebounced } from "@/hooks/useDebounced";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -132,6 +133,9 @@ export default function UsersPage() {
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortDesc, setSortDesc] = useState(true);
 
+  // Үсэг бүрээр биш, бичихээ зогсоход л хайна
+  const debouncedSearch = useDebounced(search);
+
   // Grouped view state
   const [grouped, setGrouped] = useState<CompanyGroupedUsers[]>([]);
   const [groupedLoading, setGroupedLoading] = useState(false);
@@ -165,13 +169,13 @@ export default function UsersPage() {
       sortBy,
       sortDescending: sortDesc,
     };
-    if (search.trim()) params.search = search.trim();
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
     if (roleFilter) params.role = roleFilter;
 
     const res = await api.get<PagedResult<UserResponse>>("/users", params);
     if (res.success && res.data) setData(res.data);
     setLoading(false);
-  }, [page, sortBy, sortDesc, search, roleFilter]);
+  }, [page, sortBy, sortDesc, debouncedSearch, roleFilter]);
 
   // Fetch grouped
   const fetchGrouped = useCallback(async () => {
@@ -186,9 +190,7 @@ export default function UsersPage() {
     else fetchGrouped();
   }, [viewMode, fetchList, fetchGrouped]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, roleFilter]);
+  // Санамж: хуудсын reset-ийг шүүлтүүрийн handler дотор хийнэ (нэмэлт хүсэлтгүй)
 
   const handleSort = (key: string) => {
     if (sortBy === key) setSortDesc(!sortDesc);
@@ -258,7 +260,10 @@ export default function UsersPage() {
             <input
               placeholder="Нэр, имэйл, компаниар хайх..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder:text-[var(--text3)]"
             />
           </div>
@@ -295,6 +300,7 @@ export default function UsersPage() {
                       key={o.value}
                       onClick={() => {
                         setRoleFilter(o.value);
+                        setPage(1);
                         setRoleMenuOpen(false);
                       }}
                       className={`flex items-center gap-2 w-full px-2.5 py-2 rounded-[10px] text-[12.5px] text-left transition-colors hover:bg-[var(--surface2)] ${
@@ -322,7 +328,7 @@ export default function UsersPage() {
 
           {(search || roleFilter) && (
             <button
-              onClick={() => { setSearch(""); setRoleFilter(""); }}
+              onClick={() => { setSearch(""); setRoleFilter(""); setPage(1); }}
               className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[var(--hair)] bg-[var(--surface2)] text-[12.5px] font-semibold text-[var(--text2)] transition-colors hover:bg-[var(--surface3)] hover:text-[var(--text)]"
             >
               <X className="w-3.5 h-3.5" /> Цэвэрлэх

@@ -182,9 +182,22 @@ public class TicketService : ITicketService
     }
 
     public async Task<PagedResult<TicketListItem>> GetListAsync(TicketFilterRequest filter)
-    {
-        var query = _ticketRepository.QueryWithIncludes();
+        => await QueryTicketsAsync(_ticketRepository.QueryWithIncludes(), filter);
 
+    public async Task<PagedResult<TicketListItem>> GetMyTicketsAsync(Guid userId, TicketFilterRequest filter)
+        => await QueryTicketsAsync(
+            _ticketRepository.QueryWithIncludes().Where(t => t.RequestedById == userId),
+            filter);
+
+    /// <summary>
+    /// Тикетийн жагсаалтын нэгдсэн шүүлт/эрэмбэ/хуудаслалт.
+    /// Админы бүх жагсаалт болон хэрэглэгчийн "миний тикет" хоёулаа үүнийг
+    /// ашигладаг тул шүүлтүүр хоёр газарт зөрөхгүй.
+    /// </summary>
+    private static async Task<PagedResult<TicketListItem>> QueryTicketsAsync(
+        IQueryable<Ticket> query,
+        TicketFilterRequest filter)
+    {
         // Search
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
@@ -258,44 +271,6 @@ public class TicketService : ITicketService
             TotalCount = totalCount,
             Page = filter.Page,
             PageSize = filter.PageSize
-        };
-    }
-
-    public async Task<PagedResult<TicketListItem>> GetMyTicketsAsync(Guid userId, PagedRequest request)
-    {
-        var query = _ticketRepository.QueryWithIncludes()
-            .Where(t => t.RequestedById == userId);
-
-        query = request.SortDescending
-            ? query.OrderByDescending(t => t.CreatedAt)
-            : query.OrderBy(t => t.CreatedAt);
-
-        var totalCount = await query.CountAsync();
-
-        var items = await query
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .Select(t => new TicketListItem
-            {
-                Id = t.Id,
-                TicketNumber = t.TicketNumber,
-                Title = t.Title,
-                Description = t.Description,
-                CompanyName = t.Company.Name,
-                FullName = t.FullName,
-                Status = t.Status.ToString(),
-                Priority = t.Priority.ToString(),
-                AssignedToName = t.AssignedTo != null ? t.AssignedTo.FullName : null,
-                CreatedAt = t.CreatedAt
-            })
-            .ToListAsync();
-
-        return new PagedResult<TicketListItem>
-        {
-            Items = items,
-            TotalCount = totalCount,
-            Page = request.Page,
-            PageSize = request.PageSize
         };
     }
 

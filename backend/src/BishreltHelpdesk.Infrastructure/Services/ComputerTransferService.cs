@@ -240,6 +240,119 @@ public class ComputerTransferService : IComputerTransferService
         return await GetByIdAsync(transfer.Id);
     }
 
+    public async Task<TransferRequestResponse> DirectToReserveAsync(DirectReserveTransferRequest request)
+    {
+        var userId = _currentUser.UserId
+            ?? throw new ForbiddenException("Нэвтрэх шаардлагатай");
+
+        if (_currentUser.Role != UserRole.SuperAdmin)
+            throw new ForbiddenException("Зөвхөн Супер админ шууд шилжүүлэх боломжтой");
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            throw new BadRequestException("Шилжүүлгийн шалтгаан заавал бөглөнө");
+
+        var computer = await _computerRepository.GetWithDetailsAsync(request.ComputerId)
+            ?? throw new NotFoundException("Компьютер олдсонгүй");
+
+        var reserve = await _context.Users
+            .Include(u => u.Department)
+            .FirstOrDefaultAsync(u => u.Id == request.ToUserId)
+            ?? throw new NotFoundException("Нөөц данс олдсонгүй");
+
+        if (!reserve.IsReserveAccount)
+            throw new BadRequestException("Сонгосон хэрэглэгч нөөц данс биш байна");
+        if (!reserve.IsActive)
+            throw new BadRequestException("Нөөц данс идэвхгүй байна");
+        if (computer.OwnerUserId == reserve.Id)
+            throw new BadRequestException("Энэ компьютер аль хэдийн тухайн нөөц дансанд байна");
+
+        // Хагас дууссан хүсэлт байвал өгөгдөл зөрөхөөс сэргийлж зогсооно.
+        // Status шалгалтаас ӨМНӨ — учир нь хүсэлт үүсэхэд компьютер InTransfer
+        // болдог тул эсрэг дарааллаар бол шалтгаан нь ойлгомжгүй мессеж гарна.
+        var pending = await _context.ComputerTransferRequests
+            .AnyAsync(t => t.ComputerId == computer.Id
+                && (t.Status == TransferRequestStatus.PendingApproval
+                    || t.Status == TransferRequestStatus.PendingReceiver));
+        if (pending)
+            throw new BadRequestException(
+                "Энэ компьютер дээр хүлээгдэж буй шилжүүлгийн хүсэлт байна. "
+                + "Эхлээд түүнийг дуусгах эсвэл цуцлана уу.");
+
+        // Засварт/хасагдсан компьютерийг чирж авбал тухайн урсгал чимээгүй
+        // тасрах тул зөвхөн Active төлөвт зөвшөөрнө
+        if (computer.Status != ComputerStatus.Active)
+            throw new BadRequestException(
+                "Зөвхөн идэвхтэй (Active) төлөвт байгаа компьютерийг нөөц рүү шилжүүлэх боломжтой");
+
+        var oldOwnerId = computer.OwnerUserId;
+
+        // Батлагдсан төлөвтэйгээр шууд үүсгэнэ (алхам байхгүй)
+        var transfer = new ComputerTransferRequest
+        {
+            Id = Guid.NewGuid(),
+            ComputerId = computer.Id,
+            FromUserId = oldOwnerId,
+            ToUserId = reserve.Id,
+            RequestedByUserId = userId,
+            Reason = request.Reason.Trim(),
+            CurrentStepIndex = -1,
+            Status = TransferRequestStatus.Approved,
+            ReceiverActionAt = DateTime.UtcNow,
+            ReceiverNote = "Супер админ шууд шилжүүлэв",
+        };
+
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            await _transferRepository.AddAsync(transfer);
+
+            // Эзэмшлийг шилжүүлэх — энгийн урсгалын дуусгах логиктой ижил
+            computer.OwnerUserId = reserve.Id;
+            computer.CompanyId = reserve.CompanyId;
+            computer.Position = string.IsNullOrWhiteSpace(reserve.Position)
+                ? computer.Position
+                : reserve.Position;
+            computer.Department = reserve.Department?.Name;
+            computer.Status = ComputerStatus.Active;
+
+            await _context.ComputerTransferHistories.AddAsync(new ComputerTransferHistory
+            {
+                Id = Guid.NewGuid(),
+                ComputerId = computer.Id,
+                FromUserId = oldOwnerId,
+                ToUserId = reserve.Id,
+                TransferredAt = DateTime.UtcNow,
+                ApprovedByStorekeeperId = userId,
+                RequestId = transfer.Id,
+                Note = request.Reason.Trim(),
+            });
+
+            await _unitOfWork.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+
+        // Хуучин эзэмшигчид мэдэгдэнэ (өөрөө хийсэн бол давхардуулахгүй)
+        if (oldOwnerId != userId)
+        {
+            await _notifications.CreateAsync(
+                recipientId: oldOwnerId,
+                title: "Компьютер нөөц данс руу шилжлээ",
+                message: $"{computer.AssetCode} компьютер таны эзэмшлээс "
+                    + $"{reserve.FullName} (нөөц) руу шилжлээ. Шалтгаан: {request.Reason.Trim()}",
+                type: "ComputerTransfer.DirectToReserve",
+                relatedTransferId: transfer.Id);
+        }
+
+        await _realtime.TransfersChangedAsync();
+
+        return await GetByIdAsync(transfer.Id);
+    }
+
     public async Task<TransferRequestResponse> ApproveByReceiverAsync(Guid id, ReceiverActionRequest request)
     {
         var userId = _currentUser.UserId

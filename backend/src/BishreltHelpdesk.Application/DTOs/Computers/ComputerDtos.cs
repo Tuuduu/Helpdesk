@@ -122,6 +122,8 @@ public class ComputerListItem
 public class ComputerResponse : ComputerListItem
 {
     public Guid OwnerUserId { get; set; }
+    /// <summary>Эзэмшигч нь нөөц данс эсэх (UI-д шилжүүлгийн товч шийдэхэд)</summary>
+    public bool OwnerIsReserveAccount { get; set; }
     public Guid CompanyId { get; set; }
     // Санхүүгийн хөрөнгийн дугаар
     public string? AssetNumber { get; set; }

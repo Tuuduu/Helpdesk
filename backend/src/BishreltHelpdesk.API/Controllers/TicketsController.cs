@@ -78,7 +78,7 @@ public class TicketsController : ControllerBase
     }
 
     [HttpGet("my")]
-    public async Task<IActionResult> GetMyTickets([FromQuery] PagedRequest request)
+    public async Task<IActionResult> GetMyTickets([FromQuery] TicketFilterRequest request)
     {
         var userId = _currentUser.UserId
             ?? throw new UnauthorizedAccessException();

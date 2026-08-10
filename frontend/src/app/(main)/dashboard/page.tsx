@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { RoleGuard } from "@/components/shared/RoleGuard";
+import { AcStatusCard } from "@/components/monitoring/AcStatusCard";
 import { GlassPanel, Spinner } from "@/components/ui";
 import {
   Ticket,
@@ -236,6 +237,11 @@ export default function DashboardPage() {
   return (
     <RoleGuard roles={["SuperAdmin", "Admin"]}>
       <div className="animate-float-up">
+        {/* Серверийн өрөөний агааржуулагчийн хяналт */}
+        <div className="mb-4">
+          <AcStatusCard />
+        </div>
+
         {/* Period selector */}
         <div className="flex items-center gap-2.5 mb-[18px]">
           <div className="flex items-center gap-2 text-[var(--text2)]">

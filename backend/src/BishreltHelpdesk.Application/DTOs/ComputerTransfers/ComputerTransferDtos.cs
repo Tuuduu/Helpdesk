@@ -7,6 +7,18 @@ public class CreateTransferRequestRequest
     public string Reason { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// SuperAdmin-ы шууд шилжүүлэг: хэрэглэгч дээрх компьютерийг батлах урсгалгүйгээр
+/// нөөц данс руу шилжүүлнэ (хүлээн авалт, зөвшөөрлийн алхмуудыг алгасна).
+/// </summary>
+public class DirectReserveTransferRequest
+{
+    public Guid ComputerId { get; set; }
+    /// <summary>Нөөц дансны хэрэглэгчийн id</summary>
+    public Guid ToUserId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+}
+
 public class ApprovalActionRequest
 {
     public string? Note { get; set; }

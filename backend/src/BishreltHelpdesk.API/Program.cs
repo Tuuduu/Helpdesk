@@ -77,6 +77,11 @@ builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<IExternalNotifier, ExternalNotifier>();
 
+// ── Серверийн өрөөний агааржуулагчийн хяналт (Modbus RTU over TCP) ──
+builder.Services.AddSingleton<IAcStatusStore, AcStatusStore>();
+builder.Services.AddSingleton<IAcReader, ModbusAcReader>();
+builder.Services.AddHostedService<AcMonitorBackgroundService>();
+
 // ──────────────────────────────────────────────
 // Authentication (JWT Bearer)
 // ──────────────────────────────────────────────

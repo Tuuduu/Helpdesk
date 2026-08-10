@@ -25,6 +25,19 @@ public class ComputerTransfersController : ControllerBase
         return Ok(ApiResponse<TransferRequestResponse>.Ok(result, "Шилжүүлгийн хүсэлт илгээгдлээ"));
     }
 
+    /// <summary>
+    /// Супер админ: хэрэглэгч дээрх компьютерийг батлах урсгалгүйгээр
+    /// шууд нөөц данс руу шилжүүлнэ.
+    /// </summary>
+    [HttpPost("direct-to-reserve")]
+    [Authorize(Policy = Authorization.Policies.SuperAdminOnly)]
+    public async Task<IActionResult> DirectToReserve([FromBody] DirectReserveTransferRequest request)
+    {
+        var result = await _transferService.DirectToReserveAsync(request);
+        return Ok(ApiResponse<TransferRequestResponse>.Ok(
+            result, "Компьютер нөөц данс руу шилжлээ"));
+    }
+
     /// <summary>Рольд тааруулсан хамрах хүрээтэй ерөнхий жагсаалт</summary>
     [HttpGet]
     public async Task<IActionResult> GetList()
