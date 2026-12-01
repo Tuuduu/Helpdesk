@@ -80,6 +80,7 @@ builder.Services.AddScoped<IExternalNotifier, ExternalNotifier>();
 // ── Серверийн өрөөний агааржуулагчийн хяналт (Modbus RTU over TCP) ──
 builder.Services.AddSingleton<IAcStatusStore, AcStatusStore>();
 builder.Services.AddSingleton<IAcReader, ModbusAcReader>();
+builder.Services.AddSingleton<AcPollTrigger>();
 builder.Services.AddHostedService<AcMonitorBackgroundService>();
 
 // ──────────────────────────────────────────────

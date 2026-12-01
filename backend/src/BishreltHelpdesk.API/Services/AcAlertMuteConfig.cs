@@ -22,7 +22,7 @@ public static class AcAlertMuteConfig
     /// Кирилл үсгийг \uXXXX (6 тэмдэгт) болгож escape хийхгүй, шууд хадгална —
     /// эс тэгвээс урт нэр 500 тэмдэгтийн хязгаараас хэтэрнэ. (DB-д л хадгалах тул аюулгүй.)
     /// </summary>
-    private static readonly JsonSerializerOptions WriteOptions = new()
+    internal static readonly JsonSerializerOptions WriteOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };

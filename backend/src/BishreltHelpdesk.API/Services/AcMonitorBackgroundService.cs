@@ -24,6 +24,7 @@ public class AcMonitorBackgroundService : BackgroundService
     private readonly IAcStatusStore _store;
     private readonly IConfiguration _config;
     private readonly ILogger<AcMonitorBackgroundService> _logger;
+    private readonly AcPollTrigger? _trigger;
 
     /// <summary>Идэвхтэй сэрэмжлэл бүрийг хамгийн сүүлд хэзээ мэдэгдснийг хөтөлнө</summary>
     private readonly Dictionary<AlertKind, DateTime> _notifiedAt = new();
@@ -53,13 +54,15 @@ public class AcMonitorBackgroundService : BackgroundService
         IAcReader reader,
         IAcStatusStore store,
         IConfiguration config,
-        ILogger<AcMonitorBackgroundService> logger)
+        ILogger<AcMonitorBackgroundService> logger,
+        AcPollTrigger? trigger = null)
     {
         _scopeFactory = scopeFactory;
         _reader = reader;
         _store = store;
         _config = config;
         _logger = logger;
+        _trigger = trigger;
     }
 
     private int PollSeconds =>
@@ -118,12 +121,6 @@ public class AcMonitorBackgroundService : BackgroundService
     private double Hysteresis =>
         _config.GetValue<double?>("AirConditioner:Hysteresis") ?? 0.5;
 
-    private AcThresholds Thresholds()
-    {
-        var t = new AcThresholds();
-        _config.GetSection("AirConditioner:Thresholds").Bind(t);
-        return t;
-    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -153,7 +150,12 @@ public class AcMonitorBackgroundService : BackgroundService
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(PollSeconds), stoppingToken);
+                // Дараагийн ээлж хүртэл хүлээнэ — хязгаар өөрчлөгдөх зэрэгт шууд сэрнэ
+                var wait = TimeSpan.FromSeconds(PollSeconds);
+                if (_trigger != null)
+                    await _trigger.WaitAsync(wait, stoppingToken);
+                else
+                    await Task.Delay(wait, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -164,9 +166,26 @@ public class AcMonitorBackgroundService : BackgroundService
 
     private async Task PollOnceAsync(CancellationToken ct)
     {
-        var thresholds = Thresholds();
         var now = DateTime.UtcNow;
         var previous = _store.Current;
+
+        // IRealtimeNotifier / INotificationService / AppDbContext нь scoped тул нэг scope дотор
+        using var scope = _scopeFactory.CreateScope();
+
+        // Хязгаар: SuperAdmin гараар тохируулсан бол түүнийг, эс бөгөөс appsettings.
+        // Уншиж чадахгүй бол appsettings-ийн анхдагч — хяналт зогсохгүй.
+        var defaults = AcThresholdsConfig.FromConfiguration(_config);
+        AcThresholdsOverride? customThresholds = null;
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            customThresholds = await AcThresholdsConfig.ReadAsync(db, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Агааржуулагчийн гараар тохируулсан хязгаарыг уншиж чадсангүй — анхдагчийг хэрэглэв");
+        }
+        var thresholds = customThresholds?.ToThresholds() ?? defaults;
 
         AcStatusResponse status;
         var conditions = new HashSet<AlertKind>();
@@ -294,8 +313,8 @@ public class AcMonitorBackgroundService : BackgroundService
                 _consecutiveFailures, ex.Message);
         }
 
-        // IRealtimeNotifier / INotificationService / AppDbContext нь scoped тул нэг scope дотор
-        using var scope = _scopeFactory.CreateScope();
+        // Хязгаар хаанаас ирснийг (гараар/анхдагч) UI-д харуулна
+        AcThresholdsConfig.Apply(status, customThresholds, defaults);
 
         // SuperAdmin мэдэгдлийг түр унтраасан эсэх (app_configs). Уншиж чадахгүй бол
         // унтраагаагүй гэж үзнэ — хяналтын сэрэмжлэл чимээгүй алга болохоос сэргийлнэ.
@@ -372,6 +391,11 @@ public class AcMonitorBackgroundService : BackgroundService
         || a.HumidityFault != b.HumidityFault
         || a.AlertsMuted != b.AlertsMuted
         || a.AlertsMutedUntil != b.AlertsMutedUntil
+        || a.ThresholdsCustom != b.ThresholdsCustom
+        || a.Thresholds.TempMin != b.Thresholds.TempMin
+        || a.Thresholds.TempMax != b.Thresholds.TempMax
+        || a.Thresholds.HumidityMin != b.Thresholds.HumidityMin
+        || a.Thresholds.HumidityMax != b.Thresholds.HumidityMax
         || a.ConsecutiveFailures != b.ConsecutiveFailures
         || a.Issues.Count != b.Issues.Count;
 

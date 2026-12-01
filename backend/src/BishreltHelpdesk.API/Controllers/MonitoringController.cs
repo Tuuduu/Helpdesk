@@ -27,19 +27,81 @@ public class MonitoringController : ControllerBase
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _currentUser;
     private readonly IRealtimeNotifier _realtime;
+    private readonly IConfiguration _config;
+    private readonly AcPollTrigger? _pollTrigger;
 
     public MonitoringController(
         IAcStatusStore store,
         IAcReader reader,
         AppDbContext db,
         ICurrentUserService currentUser,
-        IRealtimeNotifier realtime)
+        IRealtimeNotifier realtime,
+        IConfiguration config,
+        AcPollTrigger? pollTrigger = null)
     {
         _store = store;
         _reader = reader;
         _db = db;
         _currentUser = currentUser;
         _realtime = realtime;
+        _config = config;
+        _pollTrigger = pollTrigger;
+    }
+
+    /// <summary>
+    /// Температур/чийгшлийн хязгаарыг гараар тохируулна (appsettings-ийг давна).
+    /// Хадгалмагц мониторинг шууд дахин уншиж, төлөв/сэрэмжлэл шинэ хязгаараар тооцогдоно.
+    /// </summary>
+    [HttpPut("ac-thresholds")]
+    [Authorize(Policy = Policies.SuperAdminOnly)]
+    public async Task<IActionResult> UpdateAcThresholds(
+        [FromBody] UpdateAcThresholdsRequest request, CancellationToken ct)
+    {
+        var error = AcThresholdsConfig.Validate(
+            request.TempMin, request.TempMax, request.HumidityMin, request.HumidityMax);
+        if (error != null)
+            return BadRequest(ApiResponse<object>.Fail(error));
+
+        var now = DateTime.UtcNow;
+        var custom = new AcThresholdsOverride
+        {
+            TempMin = Math.Round(request.TempMin!.Value, 1),
+            TempMax = Math.Round(request.TempMax!.Value, 1),
+            HumidityMin = Math.Round(request.HumidityMin!.Value, 1),
+            HumidityMax = Math.Round(request.HumidityMax!.Value, 1),
+            By = await CurrentUserNameAsync(ct),
+            At = now,
+        };
+
+        await AcThresholdsConfig.WriteAsync(_db, custom, ct);
+        var status = await PublishThresholdsAsync(custom);
+
+        return Ok(ApiResponse<AcStatusResponse>.Ok(status, "Хязгаар хадгалагдлаа"));
+    }
+
+    /// <summary>Гараар тохируулсан хязгаарыг арилгаж appsettings-ийн анхдагч руу буцаана</summary>
+    [HttpDelete("ac-thresholds")]
+    [Authorize(Policy = Policies.SuperAdminOnly)]
+    public async Task<IActionResult> ResetAcThresholds(CancellationToken ct)
+    {
+        await AcThresholdsConfig.WriteAsync(_db, null, ct);
+        var status = await PublishThresholdsAsync(null);
+
+        return Ok(ApiResponse<AcStatusResponse>.Ok(status, "Хязгаар анхдагч утга руу буцлаа"));
+    }
+
+    /// <summary>
+    /// Шинэ хязгаарыг store-д тусгаж бүх клиентэд push хийгээд мониторингийг шууд
+    /// дахин уншуулна (төлөв, асуудлууд шинэ хязгаараар тэр дор тооцогдоно).
+    /// </summary>
+    private async Task<AcStatusResponse> PublishThresholdsAsync(AcThresholdsOverride? custom)
+    {
+        var status = _store.Current.ShallowCopy();
+        AcThresholdsConfig.Apply(status, custom, AcThresholdsConfig.FromConfiguration(_config));
+        _store.Set(status);
+        await _realtime.AcStatusChangedAsync();
+        _pollTrigger?.Request();
+        return status;
     }
 
     /// <summary>Агааржуулагчийн одоогийн төлөв (background service-ийн сүүлийн уншилт)</summary>

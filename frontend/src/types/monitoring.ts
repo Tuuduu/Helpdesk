@@ -31,6 +31,11 @@ export interface AcStatusResponse {
   consecutiveFailures: number;
   issues: string[];
   thresholds: AcThresholds;
+  /** Хязгаарыг SuperAdmin гараар тохируулсан эсэх (false бол анхдагч) */
+  thresholdsCustom?: boolean;
+  /** Хязгаарыг хэн, хэзээ (ISO, UTC) өөрчилсөн */
+  thresholdsUpdatedBy?: string | null;
+  thresholdsUpdatedAt?: string | null;
   rawRegisters?: number[] | null;
   /** SuperAdmin мэдэгдлийг (бүх админд) түр унтраасан эсэх */
   alertsMuted?: boolean;

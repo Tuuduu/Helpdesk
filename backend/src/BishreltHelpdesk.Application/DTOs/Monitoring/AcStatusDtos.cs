@@ -66,6 +66,13 @@ public class AcStatusResponse
 
     public AcThresholds Thresholds { get; set; } = new();
 
+    /// <summary>Хязгаарыг SuperAdmin гараар тохируулсан эсэх (false бол appsettings-ийн утга)</summary>
+    public bool ThresholdsCustom { get; set; }
+
+    /// <summary>Хязгаарыг хэн, хэзээ (UTC) өөрчилсөн — ThresholdsCustom үед</summary>
+    public string? ThresholdsUpdatedBy { get; set; }
+    public DateTime? ThresholdsUpdatedAt { get; set; }
+
     /// <summary>Түүхий регистрүүд (Reg0-9) — оношилгоо/ирээдүйн хэрэглээнд</summary>
     public int[]? RawRegisters { get; set; }
 
@@ -100,6 +107,37 @@ public class AcAlertMute
 public class MuteAcAlertsRequest
 {
     public int? Hours { get; set; }
+}
+
+/// <summary>
+/// SuperAdmin гараар тохируулсан хязгаар (app_configs-д JSON-оор хадгална —
+/// appsettings-ийн AirConditioner:Thresholds-ыг давж үйлчилнэ).
+/// </summary>
+public class AcThresholdsOverride
+{
+    public double TempMin { get; set; }
+    public double TempMax { get; set; }
+    public double HumidityMin { get; set; }
+    public double HumidityMax { get; set; }
+    public string? By { get; set; }
+    public DateTime At { get; set; }
+
+    public AcThresholds ToThresholds() => new()
+    {
+        TempMin = TempMin,
+        TempMax = TempMax,
+        HumidityMin = HumidityMin,
+        HumidityMax = HumidityMax,
+    };
+}
+
+/// <summary>Хязгаар тохируулах хүсэлт — 4 утга бүгд заавал</summary>
+public class UpdateAcThresholdsRequest
+{
+    public double? TempMin { get; set; }
+    public double? TempMax { get; set; }
+    public double? HumidityMin { get; set; }
+    public double? HumidityMax { get; set; }
 }
 
 /// <summary>

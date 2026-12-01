@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Thermometer, Droplets, Snowflake, AlertTriangle, WifiOff, BellOff } from "lucide-react";
+import {
+  Thermometer,
+  Droplets,
+  Snowflake,
+  AlertTriangle,
+  WifiOff,
+  BellOff,
+  SlidersHorizontal,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog } from "@/components/ui";
 import { useAcStatus } from "@/hooks/useAcStatus";
 import type { AcStatusResponse } from "@/types/monitoring";
 import { AC_STATE_META, timeAgo } from "./acTokens";
+import { AcThresholdsDialog } from "./AcThresholdsDialog";
 
 /** Мэдэгдэл унтраах хугацааны сонголтууд ("manual" = гараар асаах хүртэл) */
 const MUTE_OPTIONS: { value: string; label: string }[] = [
@@ -39,6 +48,7 @@ export function AcStatusCard() {
   // Сонгосон хугацаа — баталгаажуулах цонх нээлттэй үед (гарын сумаар санамсаргүй
   // сонгогдоход шууд унтрахгүйн тулд)
   const [pendingMute, setPendingMute] = useState<string | null>(null);
+  const [thresholdsOpen, setThresholdsOpen] = useState(false);
 
   if (loading || !status?.configured) return null;
 
@@ -227,33 +237,64 @@ export function AcStatusCard() {
       )}
 
       <div className="mt-3.5 pt-3 border-t border-[var(--hair2)] text-[11.5px] text-[var(--text3)] flex items-center justify-between gap-3 flex-wrap">
-        <span>Сүүлд уншсан: {timeAgo(status.readAt)} өмнө</span>
+        <span>
+          Сүүлд уншсан: {timeAgo(status.readAt)} өмнө
+          {status.thresholdsCustom && " · хязгаарыг гараар тохируулсан"}
+        </span>
 
-        {/* SuperAdmin: агааржуулагчийн мэдэгдлийг (бүх админд) түр унтраах */}
-        {isSuperAdmin && !status.alertsMuted && (
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <BellOff className="w-3.5 h-3.5" strokeWidth={2} />
-            <select
-              aria-label="Агааржуулагчийн мэдэгдлийг түр унтраах"
-              title="Агааржуулагчийн мэдэгдлийг бүх админд түр унтраана (хяналт хэвээр ажиллана)"
+        {isSuperAdmin && (
+          <div className="inline-flex items-center gap-2.5 ml-auto flex-wrap">
+            {/* SuperAdmin: температур/чийгшлийн хязгаарыг гараар тохируулах */}
+            <button
+              type="button"
+              onClick={() => setThresholdsOpen(true)}
               disabled={busy}
-              value=""
-              onChange={(e) => {
-                if (e.target.value) setPendingMute(e.target.value);
-              }}
-              className="text-[11.5px] font-semibold rounded-[8px] px-1.5 py-0.5 cursor-pointer outline-none disabled:opacity-50"
+              title="Температур, чийгшлийн сэрэмжлэлийн хязгаарыг тохируулах"
+              className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold rounded-[8px] px-2 py-0.5 transition-colors disabled:opacity-50 hover:text-[var(--text)]"
               style={{ background: "var(--surface2)", color: "var(--text2)", border: "1px solid var(--hair)" }}
             >
-              <option value="" style={OPTION_STYLE}>Мэдэгдэл унтраах…</option>
-              {MUTE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value} style={OPTION_STYLE}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2} />
+              Хязгаар
+            </button>
+
+            {/* SuperAdmin: агааржуулагчийн мэдэгдлийг (бүх админд) түр унтраах */}
+            {!status.alertsMuted && (
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <BellOff className="w-3.5 h-3.5" strokeWidth={2} />
+                <select
+                  aria-label="Агааржуулагчийн мэдэгдлийг түр унтраах"
+                  title="Агааржуулагчийн мэдэгдлийг бүх админд түр унтраана (хяналт хэвээр ажиллана)"
+                  disabled={busy}
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setPendingMute(e.target.value);
+                  }}
+                  className="text-[11.5px] font-semibold rounded-[8px] px-1.5 py-0.5 cursor-pointer outline-none disabled:opacity-50"
+                  style={{ background: "var(--surface2)", color: "var(--text2)", border: "1px solid var(--hair)" }}
+                >
+                  <option value="" style={OPTION_STYLE}>Мэдэгдэл унтраах…</option>
+                  {MUTE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value} style={OPTION_STYLE}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         )}
       </div>
+
+      {isSuperAdmin && (
+        <AcThresholdsDialog
+          open={thresholdsOpen}
+          onClose={() => setThresholdsOpen(false)}
+          status={status}
+          onSaved={() => {
+            refresh().catch(() => {});
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={pendingMute !== null}
