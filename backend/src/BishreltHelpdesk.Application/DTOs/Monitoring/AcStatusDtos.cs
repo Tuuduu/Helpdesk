@@ -11,6 +11,13 @@ public enum AcState
     Offline,
     /// <summary>Хараахан уншаагүй (систем дөнгөж асав)</summary>
     Unknown,
+    /// <summary>
+    /// Агааржуулагчтай холбогдсон ч түүний температур/чийгшлийн мэдрэгч алдааны
+    /// код (-999) эсвэл физикийн хувьд боломжгүй утга өгч байна — датчик салсан
+    /// эсвэл гэмтсэн. Энэ үед бодит утга мэдэгдэхгүй тул хязгаарын сэрэмжлэл
+    /// тооцохгүй. (Төгсгөлд нэмсэн — бусад утгын тоон дугаар өөрчлөгдөхгүй.)
+    /// </summary>
+    SensorFault,
 }
 
 /// <summary>Тохируулсан хязгаарууд (appsettings → AirConditioner:Thresholds)</summary>
@@ -30,11 +37,17 @@ public class AcStatusResponse
 
     public AcState State { get; set; } = AcState.Unknown;
 
-    /// <summary>Сүүлд амжилттай уншсан температур (°C)</summary>
+    /// <summary>Сүүлд амжилттай уншсан температур (°C). Мэдрэгч алдаатай бол null.</summary>
     public double? TemperatureC { get; set; }
 
-    /// <summary>Сүүлд амжилттай уншсан чийгшил (%RH)</summary>
+    /// <summary>Сүүлд амжилттай уншсан чийгшил (%RH). Мэдрэгч алдаатай бол null.</summary>
     public double? HumidityPercent { get; set; }
+
+    /// <summary>Температурын мэдрэгчийн алдааны тайлбар (хэвийн бол null)</summary>
+    public string? TemperatureFault { get; set; }
+
+    /// <summary>Чийгшлийн мэдрэгчийн алдааны тайлбар (хэвийн бол null)</summary>
+    public string? HumidityFault { get; set; }
 
     /// <summary>Сүүлийн АМЖИЛТТАЙ уншилтын хугацаа (UTC)</summary>
     public DateTime? ReadAt { get; set; }
@@ -55,7 +68,47 @@ public class AcStatusResponse
 
     /// <summary>Түүхий регистрүүд (Reg0-9) — оношилгоо/ирээдүйн хэрэглээнд</summary>
     public int[]? RawRegisters { get; set; }
+
+    /// <summary>SuperAdmin агааржуулагчийн мэдэгдлийг түр унтраасан эсэх</summary>
+    public bool AlertsMuted { get; set; }
+
+    /// <summary>Хэзээ хүртэл унтраасан (UTC). AlertsMuted=true үед null бол гараар асаах хүртэл.</summary>
+    public DateTime? AlertsMutedUntil { get; set; }
+
+    /// <summary>Хэн унтраасан</summary>
+    public string? AlertsMutedBy { get; set; }
+
+    /// <summary>Гүехэн хуулбар — store дахь (бусад урсгалд харагдаж буй) обьектыг өөрчлөхгүйн тулд</summary>
+    public AcStatusResponse ShallowCopy() => (AcStatusResponse)MemberwiseClone();
 }
 
-/// <summary>Modbus-аас уншсан түүхий утга</summary>
-public record AcReading(double TemperatureC, double HumidityPercent, int[] Registers);
+/// <summary>
+/// Агааржуулагчийн мэдэгдлийн түр унтраалт (app_configs хүснэгтэд JSON-оор хадгална —
+/// апп дахин асахад хадгалагдана).
+/// </summary>
+public class AcAlertMute
+{
+    /// <summary>Хэзээ хүртэл (UTC). null бол гараар асаах хүртэл.</summary>
+    public DateTime? Until { get; set; }
+    public string? By { get; set; }
+    public DateTime At { get; set; }
+
+    public bool IsActive(DateTime nowUtc) => Until == null || Until > nowUtc;
+}
+
+/// <summary>Мэдэгдэл унтраах хүсэлт. Hours=null бол гараар асаах хүртэл.</summary>
+public class MuteAcAlertsRequest
+{
+    public int? Hours { get; set; }
+}
+
+/// <summary>
+/// Modbus-аас уншсан утга. Мэдрэгч алдааны код эсвэл боломжгүй утга өгсөн
+/// хэмжигдэхүүн null байх ба шалтгаан нь харгалзах *Fault талбарт бичигдэнэ.
+/// </summary>
+public record AcReading(
+    double? TemperatureC,
+    double? HumidityPercent,
+    int[] Registers,
+    string? TemperatureFault = null,
+    string? HumidityFault = null);

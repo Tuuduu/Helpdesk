@@ -9,6 +9,7 @@ export const AC_STATE_META: Record<
   Alert: { color: "var(--warn)", label: "Хязгаараас гарсан", short: "Анхаар" },
   Offline: { color: "var(--rose)", label: "Холбогдохгүй байна", short: "Офлайн" },
   Unknown: { color: "var(--mut)", label: "Тодорхойгүй", short: "—" },
+  SensorFault: { color: "var(--rose)", label: "Мэдрэгчийн алдаа", short: "Мэдрэгч" },
 };
 
 /** "хэдэн минутын өмнө" — товч, монголоор */

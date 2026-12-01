@@ -14,7 +14,8 @@ namespace BishreltHelpdesk.Infrastructure.Services;
 ///
 /// Хүсэлт:  [slave][03][addrHi][addrLo][cntHi][cntLo][crcLo][crcHi]
 /// Хариу:   [slave][03][byteCount][data...][crcLo][crcHi]
-///   Reg0 = температур × 10,  Reg1 = чийгшил × 10
+///   Reg0 = температур × 10,  Reg1 = чийгшил × 10  (INT16)
+///   Датчик салсан/гэмтсэн үед хоёулаа -999 (0xFC19) болно → мэдрэгчийн алдаа.
 /// </summary>
 public class ModbusAcReader : IAcReader
 {
@@ -117,13 +118,59 @@ public class ModbusAcReader : IAcReader
             throw new InvalidDataException(
                 $"Хүлээгдэж буй {need} регистрийн оронд {registers.Length} ирлээ");
 
-        // Температур сөрөг байж болно (өвөл, хөргөлт эвдрэх) — Modbus дээр
-        // INT16 two's complement-ээр илэрхийлэгддэг тул тэмдэгттэй болгож
-        // хөрвүүлнэ. Чийгшил сөрөг байх боломжгүй тул хэвээр.
+        // Хоёр регистрийг хоёуланг нь INT16 (two's complement) гэж уншина.
+        // Температур сөрөг байж болно; чийгшлийн хувьд ч хянагч алдааны кодыг
+        // сөрөг тоогоор (-999 = 0xFC19) илэрхийлдэг тул тэмдэггүй уншвал
+        // 6453.7 %RH мэт утгагүй тоо гарна.
+        var (temperature, temperatureFault) = DecodeSensor(
+            registers[TempOffset], TempValidMin, TempValidMax, "Температурын", "°C");
+        var (humidity, humidityFault) = DecodeSensor(
+            registers[HumidityOffset], HumidityValidMin, HumidityValidMax, "Чийгшлийн", "%RH");
+
         return new AcReading(
-            TemperatureC: (short)registers[TempOffset] / 10.0,
-            HumidityPercent: registers[HumidityOffset] / 10.0,
-            Registers: registers);
+            TemperatureC: temperature,
+            HumidityPercent: humidity,
+            Registers: registers,
+            TemperatureFault: temperatureFault,
+            HumidityFault: humidityFault);
+    }
+
+    // ── Мэдрэгчийн утгыг шалгах ─────────────────────────────────────
+
+    /// <summary>
+    /// Хянагч датчик салсан/гэмтсэн үед хэмжилтийн регистрт -999 (0xFC19)
+    /// буцаадаг. Үүнийг -99.9 °C / 6453.7 %RH гэх мэт бодит утга гэж үзэж
+    /// болохгүй — мэдрэгчийн алдаа гэж ангилна.
+    /// </summary>
+    internal const short SensorErrorCode = -999;
+
+    // Мэдрэгчийн физик хэмжих муж. Үүнээс гадуурх утга нь хэмжилт биш,
+    // харин алдааны код/гэмтсэн өгөгдөл (жишээ нь 0x7FFF, 0x8000).
+    internal const double TempValidMin = -40;
+    internal const double TempValidMax = 80;
+    internal const double HumidityValidMin = 0;
+    internal const double HumidityValidMax = 100;
+
+    /// <summary>
+    /// Регистрийн түүхий утгыг (×10, INT16) бодит утга болгоно. Мэдрэгчийн
+    /// алдааны код эсвэл физик мужаас гадуурх утга бол (null, шалтгаан) буцаана.
+    /// </summary>
+    /// <param name="labelGenitive">"Температурын" / "Чийгшлийн" — мессежид орно</param>
+    internal static (double? Value, string? Fault) DecodeSensor(
+        int raw, double validMin, double validMax, string labelGenitive, string unit)
+    {
+        var signed = unchecked((short)raw);
+
+        if (signed == SensorErrorCode)
+            return (null, $"{labelGenitive} мэдрэгч алдааны код ({SensorErrorCode}) буцаалаа");
+
+        var value = signed / 10.0;
+        if (value < validMin || value > validMax)
+            return (null,
+                $"{labelGenitive} мэдрэгчээс боломжгүй утга ирлээ "
+                + $"({value:0.#}{unit}, регистр 0x{raw & 0xFFFF:X4})");
+
+        return (value, null);
     }
 
     // ── Frame угсрах / задлах ───────────────────────────────────────

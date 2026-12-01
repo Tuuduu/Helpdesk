@@ -33,10 +33,20 @@ public class AcMonitorBackgroundService : BackgroundService
 
     private int _consecutiveFailures;
 
+    /// <summary>
+    /// Сүүлийн амжилттай уншилтууд мэдрэгчийн алдаатай байсан эсэх (гулсах цонх).
+    /// Ганц удаагийн -999-д мэдэгдэхгүй, гэхдээ уншилт бүрт ээлжилж савлах
+    /// (сул кабель) алдааг ч илрүүлнэ.
+    /// </summary>
+    private readonly Queue<bool> _recentFaultReads = new();
+
+    /// <summary>Мэдэгдэл унтраалттай үед дарагдсан төрлүүд (төрөл бүрийг нэг удаа логлох)</summary>
+    private readonly HashSet<AlertKind> _mutedLogged = new();
+
     /// <summary>Сүүлийн realtime push (хугацаа хуучрахаас сэргийлэх heartbeat-д)</summary>
     private DateTime _lastPushAt = DateTime.MinValue;
 
-    private enum AlertKind { Offline, TempHigh, TempLow, HumidityHigh, HumidityLow }
+    private enum AlertKind { Offline, TempHigh, TempLow, HumidityHigh, HumidityLow, SensorFault }
 
     public AcMonitorBackgroundService(
         IServiceScopeFactory scopeFactory,
@@ -63,12 +73,46 @@ public class AcMonitorBackgroundService : BackgroundService
             Math.Max(1, _config.GetValue<int?>("AirConditioner:AlertCooldownMinutes") ?? 30));
 
     /// <summary>
+    /// Мэдрэгчийн алдаа нь хүн очиж засах хүртэл өөрөө арилдаггүй тоног
+    /// төхөөрөмжийн асуудал тул 30 минут тутам сануулах нь спам болно.
+    /// </summary>
+    private TimeSpan SensorFaultCooldown =>
+        TimeSpan.FromMinutes(
+            Math.Max(1, _config.GetValue<int?>("AirConditioner:SensorFaultCooldownMinutes") ?? 360));
+
+    private TimeSpan CooldownFor(AlertKind kind) =>
+        kind == AlertKind.SensorFault ? SensorFaultCooldown : AlertCooldown;
+
+    /// <summary>
+    /// Сүүлийн SensorFaultWindowReads уншилтын дор хаяж хэд нь алдаатай байвал
+    /// "мэдрэгч алдаатай" гэж мэдэгдэх (хянагч дахин ачаалах зэрэг ганц удаагийн
+    /// -999-д мэдэгдэл явуулахгүй). UI-ийн төлөв шууд шинэчлэгдэнэ — зөвхөн мэдэгдэл хойшилно.
+    /// </summary>
+    private int SensorFaultAfterReads =>
+        Math.Max(1, _config.GetValue<int?>("AirConditioner:SensorFaultAfterReads") ?? 2);
+
+    private int SensorFaultWindowReads =>
+        Math.Max(SensorFaultAfterReads,
+            _config.GetValue<int?>("AirConditioner:SensorFaultWindowReads") ?? SensorFaultAfterReads + 2);
+
+    /// <summary>
     /// "Сэргэлээ" гэж зарлахаас өмнө хэдий хугацаанд тогтвортой хэвийн байх ёстой.
     /// Хилийн ойролцоо савлахад мэдэгдлийн үер үүсэхээс сэргийлнэ.
     /// </summary>
     private TimeSpan RecoveryHold =>
         TimeSpan.FromMinutes(
             Math.Max(0, _config.GetValue<double?>("AirConditioner:RecoveryHoldMinutes") ?? 5));
+
+    /// <summary>
+    /// Мэдрэгч "сэргэлээ" гэж зарлахаас өмнөх тогтвортой хугацаа. Сул кабель зэргээр
+    /// мэдрэгч савлахад "алдаа/сэргэлээ" мэдэгдэл ээлжлэн спам болохоос сэргийлж урт.
+    /// </summary>
+    private TimeSpan SensorFaultRecoveryHold =>
+        TimeSpan.FromMinutes(
+            Math.Max(0, _config.GetValue<double?>("AirConditioner:SensorFaultRecoveryHoldMinutes") ?? 30));
+
+    private TimeSpan RecoveryHoldFor(AlertKind kind) =>
+        kind == AlertKind.SensorFault ? SensorFaultRecoveryHold : RecoveryHold;
 
     /// <summary>Хилийн ойролцоо чичрэхээс сэргийлэх зай</summary>
     private double Hysteresis =>
@@ -126,6 +170,9 @@ public class AcMonitorBackgroundService : BackgroundService
 
         AcStatusResponse status;
         var conditions = new HashSet<AlertKind>();
+        // Утга нь мэдэгдэхгүй болсон тул "хэвээр" гэж үзэж буй сэрэмжлэлүүд —
+        // тэдгээрт давтан сануулга ч, "сэргэлээ" мэдэгдэл ч явуулахгүй.
+        var stale = new HashSet<AlertKind>();
         var readOk = false;
 
         try
@@ -135,21 +182,73 @@ public class AcMonitorBackgroundService : BackgroundService
             readOk = true;
 
             var issues = new List<string>();
-            EvaluateRange(
-                reading.TemperatureC, thresholds.TempMin, thresholds.TempMax,
-                AlertKind.TempLow, AlertKind.TempHigh,
-                "Температур", "°C", conditions, issues);
-            EvaluateRange(
-                reading.HumidityPercent, thresholds.HumidityMin, thresholds.HumidityMax,
-                AlertKind.HumidityLow, AlertKind.HumidityHigh,
-                "Чийгшил", "%RH", conditions, issues);
+
+            // Мэдрэгч алдаатай хэмжигдэхүүнийг хязгаартай харьцуулахгүй
+            // (-99.9 °C / 6453.7 %RH гэх мэт худал сэрэмжлэлээс сэргийлнэ).
+            if (reading.TemperatureC is double temperature)
+                EvaluateRange(
+                    temperature, thresholds.TempMin, thresholds.TempMax,
+                    AlertKind.TempLow, AlertKind.TempHigh,
+                    "Температур", "°C", conditions, issues);
+            else
+                HoldUnknown(conditions, stale, AlertKind.TempLow, AlertKind.TempHigh);
+
+            if (reading.HumidityPercent is double humidity)
+                EvaluateRange(
+                    humidity, thresholds.HumidityMin, thresholds.HumidityMax,
+                    AlertKind.HumidityLow, AlertKind.HumidityHigh,
+                    "Чийгшил", "%RH", conditions, issues);
+            else
+                HoldUnknown(conditions, stale, AlertKind.HumidityLow, AlertKind.HumidityHigh);
+
+            var faults = new[] { reading.TemperatureFault, reading.HumidityFault }
+                .OfType<string>()
+                .ToList();
+            _recentFaultReads.Enqueue(faults.Count > 0);
+            while (_recentFaultReads.Count > SensorFaultWindowReads)
+                _recentFaultReads.Dequeue();
+
+            if (faults.Count > 0)
+            {
+                // Ганц удаагийн -999-д мэдэгдэхгүй (debounce). Нэгэнт мэдэгдсэн бол
+                // цонх тасарсан ч сэрэмжлэл идэвхтэй хэвээр (сэргэлт зөв ажиллана).
+                var faultyInWindow = _recentFaultReads.Count(f => f);
+                if (faultyInWindow >= SensorFaultAfterReads
+                    || _notifiedAt.ContainsKey(AlertKind.SensorFault))
+                    conditions.Add(AlertKind.SensorFault);
+
+                issues.InsertRange(0, faults);
+                issues.Insert(faults.Count,
+                    "Агааржуулагчийн датчик салсан эсвэл гэмтсэн байж болзошгүй — серверийн өрөөнд шалгана уу");
+            }
+
+            // Мэдрэгч алдаатай болох/хэвийн болох үед л лог (45 сек тутам давтахгүй)
+            var hadFault = previous.TemperatureFault != null || previous.HumidityFault != null;
+            var faultSetChanged =
+                (previous.TemperatureFault != null) != (reading.TemperatureFault != null)
+                || (previous.HumidityFault != null) != (reading.HumidityFault != null);
+            if (faults.Count > 0 && faultSetChanged)
+                _logger.LogWarning(
+                    "Агааржуулагчийн мэдрэгчийн алдаа: {Faults} (регистрүүд: {Registers})",
+                    string.Join("; ", faults), string.Join(", ", reading.Registers));
+            else if (faults.Count == 0 && hadFault)
+                _logger.LogInformation("Агааржуулагчийн мэдрэгч дахин хэвийн утга өгч эхэллээ");
+
+            // Бодитоор хэмжигдсэн утга хязгаараас гарсан нь мэдрэгчийн алдаанаас
+            // илүү яаралтай тул Alert-ийг эхэлж харуулна.
+            var measuredOutOfRange = conditions.Any(k =>
+                k != AlertKind.SensorFault && !stale.Contains(k));
 
             status = new AcStatusResponse
             {
                 Configured = true,
-                State = conditions.Count > 0 ? AcState.Alert : AcState.Ok,
-                TemperatureC = Math.Round(reading.TemperatureC, 1),
-                HumidityPercent = Math.Round(reading.HumidityPercent, 1),
+                State = measuredOutOfRange ? AcState.Alert
+                    : faults.Count > 0 ? AcState.SensorFault
+                    : AcState.Ok,
+                TemperatureC = RoundOrNull(reading.TemperatureC),
+                HumidityPercent = RoundOrNull(reading.HumidityPercent),
+                TemperatureFault = reading.TemperatureFault,
+                HumidityFault = reading.HumidityFault,
                 ReadAt = now,
                 LastAttemptAt = now,
                 ConsecutiveFailures = 0,
@@ -177,6 +276,8 @@ public class AcMonitorBackgroundService : BackgroundService
                 // Сүүлийн мэдэгдэж байсан утгыг хадгалж үлдээнэ (UI-д хэрэгтэй)
                 TemperatureC = previous.TemperatureC,
                 HumidityPercent = previous.HumidityPercent,
+                TemperatureFault = previous.TemperatureFault,
+                HumidityFault = previous.HumidityFault,
                 ReadAt = previous.ReadAt,
                 LastAttemptAt = now,
                 ConsecutiveFailures = _consecutiveFailures,
@@ -193,10 +294,25 @@ public class AcMonitorBackgroundService : BackgroundService
                 _consecutiveFailures, ex.Message);
         }
 
-        _store.Set(status);
-
-        // IRealtimeNotifier / INotificationService нь scoped тул нэг scope дотор ажиллана
+        // IRealtimeNotifier / INotificationService / AppDbContext нь scoped тул нэг scope дотор
         using var scope = _scopeFactory.CreateScope();
+
+        // SuperAdmin мэдэгдлийг түр унтраасан эсэх (app_configs). Уншиж чадахгүй бол
+        // унтраагаагүй гэж үзнэ — хяналтын сэрэмжлэл чимээгүй алга болохоос сэргийлнэ.
+        var muted = false;
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var mute = await AcAlertMuteConfig.ReadAsync(db, ct);
+            AcAlertMuteConfig.Apply(status, mute, now);
+            muted = status.AlertsMuted;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Агааржуулагчийн мэдэгдлийн унтраалтыг уншиж чадсангүй");
+        }
+
+        _store.Set(status);
 
         // Push нь мэдэгдлийн боловсруулалтыг зогсоох ёсгүй — тусад нь хамгаална.
         // Утга өөрчлөгдсөн үед л түлхэнэ; гэхдээ UI дээрх "сүүлд уншсан"
@@ -216,7 +332,35 @@ public class AcMonitorBackgroundService : BackgroundService
             }
         }
 
-        await ProcessAlertsAsync(scope, conditions, status, now, readOk, ct);
+        await ProcessAlertsAsync(scope, conditions, stale, status, now, readOk, muted, ct);
+    }
+
+    private static double? RoundOrNull(double? value) =>
+        value is double v ? Math.Round(v, 1) : null;
+
+    /// <summary>Аль хэмжигдэхүүнийг хянах боломжгүй болсныг (мэдэгдлийн өгүүлбэрт)</summary>
+    private static string UnmonitoredText(AcStatusResponse s) =>
+        (s.TemperatureFault != null, s.HumidityFault != null) switch
+        {
+            (true, true) => "Өрөөний температур, чийгшлийг",
+            (true, false) => "Өрөөний температурыг",
+            _ => "Өрөөний чийгшлийг",
+        };
+
+    /// <summary>
+    /// Хэмжигдэхүүний утга мэдэгдэхгүй (мэдрэгч алдаатай) үед өмнө нь идэвхтэй
+    /// байсан хязгаарын сэрэмжлэлийг ХЭВЭЭР гэж үзнэ — эс тэгвээс худал
+    /// "хэвийн боллоо" мэдэгдэл явна. Шинэ сэрэмжлэл үүсгэхгүй.
+    /// </summary>
+    private void HoldUnknown(
+        HashSet<AlertKind> conditions, HashSet<AlertKind> stale, params AlertKind[] kinds)
+    {
+        foreach (var kind in kinds)
+        {
+            if (!_notifiedAt.ContainsKey(kind)) continue;
+            conditions.Add(kind);
+            stale.Add(kind);
+        }
     }
 
     /// <summary>UI-д нөлөөлөх зүйл өөрчлөгдсөн эсэх</summary>
@@ -224,6 +368,10 @@ public class AcMonitorBackgroundService : BackgroundService
         a.State != b.State
         || a.TemperatureC != b.TemperatureC
         || a.HumidityPercent != b.HumidityPercent
+        || a.TemperatureFault != b.TemperatureFault
+        || a.HumidityFault != b.HumidityFault
+        || a.AlertsMuted != b.AlertsMuted
+        || a.AlertsMutedUntil != b.AlertsMutedUntil
         || a.ConsecutiveFailures != b.ConsecutiveFailures
         || a.Issues.Count != b.Issues.Count;
 
@@ -266,11 +414,17 @@ public class AcMonitorBackgroundService : BackgroundService
     ///  - Сэргэлтийг тогтвортой болсны дараа л зарлана (RecoveryHold) — хилийн
     ///    ойролцоо савлахад админ руу үер бололгүй.
     ///  - Уншилт амжилтгүй үед давтан сануулга илгээхгүй (утга нь хуучирсан).
+    ///  - Мэдрэгч алдаатай хэмжигдэхүүний хуучин сэрэмжлэлд (stale) сануулга
+    ///    илгээхгүй — оронд нь "мэдрэгчийн алдаа" сэрэмжлэл өөрөө сануулна.
+    ///  - SuperAdmin унтраасан үед юу ч илгээхгүй, тэмдэглэхгүй — асаахад
+    ///    үргэлжилж буй асуудлууд шинээр (сэргэсэн нь "сэргэлээ"-гээр) мэдэгдэнэ.
     /// </summary>
     private async Task ProcessAlertsAsync(
-        IServiceScope scope, HashSet<AlertKind> conditions, AcStatusResponse status,
-        DateTime now, bool readOk, CancellationToken ct)
+        IServiceScope scope, HashSet<AlertKind> conditions, HashSet<AlertKind> stale,
+        AcStatusResponse status, DateTime now, bool readOk, bool muted, CancellationToken ct)
     {
+        if (!muted) _mutedLogged.Clear();
+
         var newAlerts = new List<AlertKind>();
 
         foreach (var kind in conditions)
@@ -279,7 +433,7 @@ public class AcMonitorBackgroundService : BackgroundService
 
             if (!_notifiedAt.TryGetValue(kind, out var last))
                 newAlerts.Add(kind);                          // шинээр үүссэн
-            else if (readOk && now - last >= AlertCooldown)
+            else if (readOk && !stale.Contains(kind) && now - last >= CooldownFor(kind))
                 newAlerts.Add(kind);                          // үргэлжилсээр — сануулга
         }
 
@@ -296,11 +450,24 @@ public class AcMonitorBackgroundService : BackgroundService
                     _clearedSince[kind] = now;                // хэвийн болж эхэллээ
                     continue;
                 }
-                if (now - since >= RecoveryHold) recovered.Add(kind);
+                if (now - since >= RecoveryHoldFor(kind)) recovered.Add(kind);
             }
         }
 
         if (newAlerts.Count == 0 && recovered.Count == 0) return;
+
+        if (muted)
+        {
+            // Төрөл бүрийг унтраалтын хугацаанд нэг л удаа логлоно (45 сек тутам биш)
+            var firstTime = newAlerts.Concat(recovered).Where(k => _mutedLogged.Add(k)).ToList();
+            if (firstTime.Count > 0)
+                _logger.LogInformation(
+                    "Агааржуулагчийн мэдэгдэл унтраалттай ({By}, {Until}) — илгээсэнгүй: {Kinds}",
+                    status.AlertsMutedBy ?? "—",
+                    status.AlertsMutedUntil?.ToString("u") ?? "гараар асаах хүртэл",
+                    string.Join(", ", firstTime));
+            return;
+        }
 
         List<Guid> admins;
         INotificationService notifications;
@@ -385,6 +552,9 @@ public class AcMonitorBackgroundService : BackgroundService
                 AlertKind.TempHigh or AlertKind.TempLow => (
                     "Серверийн өрөө: температур хэвийн боллоо",
                     $"Температур зөвшөөрөгдөх хязгаарт буцаж оржээ. {reading}"),
+                AlertKind.SensorFault => (
+                    "Серверийн өрөө: агааржуулагчийн мэдрэгч сэргэлээ",
+                    $"Температур/чийгшлийн мэдрэгч дахин бодит хэмжилт өгч байна. {reading}"),
                 _ => (
                     "Серверийн өрөө: чийгшил хэвийн боллоо",
                     $"Чийгшил зөвшөөрөгдөх хязгаарт буцаж оржээ. {reading}"),
@@ -406,6 +576,12 @@ public class AcMonitorBackgroundService : BackgroundService
             AlertKind.HumidityHigh => (
                 "⚠ Серверийн өрөө: чийгшил хэт өндөр",
                 $"Чийгшил дээд хязгаараас давлаа ({s.Thresholds.HumidityMax:0.#} %RH). {reading}"),
+            AlertKind.SensorFault => (
+                "⚠ Серверийн өрөө: агааржуулагчийн мэдрэгч алдаатай",
+                string.Join(". ", new[] { s.TemperatureFault, s.HumidityFault }.OfType<string>())
+                + $". {UnmonitoredText(s)} хянах боломжгүй байна — агааржуулагчийн датчик "
+                + "салсан эсвэл гэмтсэн байж болзошгүй. Датчик болон түүний кабелийг шалгана уу. "
+                + reading),
             _ => (
                 "⚠ Серверийн өрөө: чийгшил хэт бага",
                 $"Чийгшил доод хязгаараас буурлаа ({s.Thresholds.HumidityMin:0.#} %RH). {reading}"),
