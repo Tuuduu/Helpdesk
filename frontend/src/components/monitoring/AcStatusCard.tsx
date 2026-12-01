@@ -16,8 +16,9 @@ import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog } from "@/components/ui";
 import { useAcStatus } from "@/hooks/useAcStatus";
 import type { AcStatusResponse } from "@/types/monitoring";
-import { AC_STATE_META, timeAgo } from "./acTokens";
+import { AC_STATE_META } from "./acTokens";
 import { AcThresholdsDialog } from "./AcThresholdsDialog";
+import { LiveTimeAgo } from "./LiveTimeAgo";
 
 /** Мэдэгдэл унтраах хугацааны сонголтууд ("manual" = гараар асаах хүртэл) */
 const MUTE_OPTIONS: { value: string; label: string }[] = [
@@ -180,7 +181,7 @@ export function AcStatusCard() {
             </div>
             <div className="text-[11.5px] text-[var(--text3)] mt-1 leading-[1.5]">
               Унтарсан эсвэл сүлжээ тасарсан байж болзошгүй. Сүүлийн амжилтгүй
-              оролдлого: {timeAgo(status.lastAttemptAt)} өмнө
+              оролдлого: <LiveTimeAgo iso={status.lastAttemptAt} /> өмнө
               {status.consecutiveFailures > 0 && ` · ${status.consecutiveFailures} удаа дараалан`}
             </div>
           </div>
@@ -238,7 +239,7 @@ export function AcStatusCard() {
 
       <div className="mt-3.5 pt-3 border-t border-[var(--hair2)] text-[11.5px] text-[var(--text3)] flex items-center justify-between gap-3 flex-wrap">
         <span>
-          Сүүлд уншсан: {timeAgo(status.readAt)} өмнө
+          Сүүлд уншсан: <LiveTimeAgo iso={status.readAt} /> өмнө
           {status.thresholdsCustom && " · хязгаарыг гараар тохируулсан"}
         </span>
 
