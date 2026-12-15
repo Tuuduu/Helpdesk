@@ -1,3 +1,4 @@
+using System.Globalization;
 using BishreltHelpdesk.API.Authorization;
 using BishreltHelpdesk.API.Services;
 using BishreltHelpdesk.Application.DTOs.Common;
@@ -28,6 +29,7 @@ public class MonitoringController : ControllerBase
     private readonly ICurrentUserService _currentUser;
     private readonly IRealtimeNotifier _realtime;
     private readonly IConfiguration _config;
+    private readonly IAcReportService _reports;
     private readonly AcPollTrigger? _pollTrigger;
 
     public MonitoringController(
@@ -37,6 +39,7 @@ public class MonitoringController : ControllerBase
         ICurrentUserService currentUser,
         IRealtimeNotifier realtime,
         IConfiguration config,
+        IAcReportService reports,
         AcPollTrigger? pollTrigger = null)
     {
         _store = store;
@@ -45,7 +48,57 @@ public class MonitoringController : ControllerBase
         _currentUser = currentUser;
         _realtime = realtime;
         _config = config;
+        _reports = reports;
         _pollTrigger = pollTrigger;
+    }
+
+    // ── Температур/чийгшлийн тайлан ─────────────────────────────────
+
+    /// <summary>
+    /// Сонгосон хугацааны температур/чийгшлийн тайлан (график, доод/дундаж/дээд,
+    /// өдөр тутмын нэгтгэл). from/to — орон нутгийн өдөр (yyyy-MM-dd); хоосон бол
+    /// сүүлийн 7 хоног.
+    /// </summary>
+    [HttpGet("ac-report")]
+    public async Task<IActionResult> GetAcReport(
+        [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct)
+    {
+        if (!TryParseDate(from, out var fromDate) || !TryParseDate(to, out var toDate))
+            return BadRequest(ApiResponse<object>.Fail("Огноо буруу байна (yyyy-MM-dd)"));
+
+        var report = await _reports.GetReportAsync(fromDate, toDate, _store.Current.Thresholds, ct);
+        return Ok(ApiResponse<AcReportResponse>.Ok(report));
+    }
+
+    /// <summary>Тайланг Excel файлаар (Тойм / Өдрөөр / Цагаар хуудастай) татна</summary>
+    [HttpGet("ac-report/export")]
+    public async Task<IActionResult> ExportAcReport(
+        [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct)
+    {
+        if (!TryParseDate(from, out var fromDate) || !TryParseDate(to, out var toDate))
+            return BadRequest(ApiResponse<object>.Fail("Огноо буруу байна (yyyy-MM-dd)"));
+
+        var bytes = await _reports.ExportExcelAsync(fromDate, toDate, _store.Current.Thresholds, ct);
+        var fileName = $"Серверийн_өрөө_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+
+        return File(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            fileName);
+    }
+
+    /// <summary>Хоосон утга зөвшөөрөгдөнө (date = null); буруу хэлбэр бол false</summary>
+    private static bool TryParseDate(string? value, out DateOnly? date)
+    {
+        date = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+
+        if (!DateOnly.TryParseExact(
+                value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            return false;
+
+        date = parsed;
+        return true;
     }
 
     /// <summary>

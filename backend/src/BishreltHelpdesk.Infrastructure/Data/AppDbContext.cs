@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<VendorType> VendorTypes => Set<VendorType>();
     public DbSet<VendorContact> VendorContacts => Set<VendorContact>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<AcReadingLog> AcReadings => Set<AcReadingLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

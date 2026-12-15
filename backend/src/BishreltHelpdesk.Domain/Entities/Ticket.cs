@@ -28,6 +28,13 @@ public class Ticket : BaseEntity
     public Guid? ClosedById { get; set; }
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>
+    /// "Хариу өгөөгүй" сануулгыг (шинэ тикет тогтоосон хугацаанд төлөв нь
+    /// өөрчлөгдөөгүй) боловсруулсан хугацаа. null бол хараахан шалгаагүй.
+    /// Тикет бүрт сануулга нэг л удаа явна.
+    /// </summary>
+    public DateTime? UnansweredNotifiedAt { get; set; }
+
     // Navigation
     public Company Company { get; set; } = null!;
     public User? RequestedBy { get; set; }

@@ -14,6 +14,7 @@ import {
   BookUser,
   Megaphone,
   Bell,
+  Thermometer,
   type LucideIcon,
 } from "lucide-react";
 
@@ -184,7 +185,7 @@ export interface NavSection {
 export const SIDEBAR_SECTIONS: NavSection[] = [
   {
     label: "Үндсэн",
-    paths: ["/dashboard"],
+    paths: ["/dashboard", "/server-room"],
   },
   {
     label: "Дуудлага",
@@ -203,6 +204,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
 /** Topbar-т харуулах хуудасны гарчиг, тайлбар (дизайн: topbar-т title/desc) */
 export const PAGE_META: { prefix: string; title: string; desc: string }[] = [
   { prefix: "/dashboard", title: "Хянах самбар", desc: "Системийн ерөнхий үзүүлэлтүүд" },
+  { prefix: "/server-room", title: "Серверийн өрөө", desc: "Температур, чийгшлийн хяналт ба тайлан" },
   { prefix: "/tickets/create", title: "Тикет үүсгэх", desc: "Шинэ хүсэлт бүртгэх" },
   { prefix: "/tickets", title: "Тикетүүд", desc: "Дуудлага, хүсэлтийн жагсаалт" },
   { prefix: "/users", title: "Хэрэглэгчид", desc: "Системийн хэрэглэгчдийн удирдлага" },
@@ -234,6 +236,13 @@ export const SIDEBAR_NAV: NavItem[] = [
     label: "Хянах самбар",
     path: "/dashboard",
     icon: LayoutDashboard,
+    roles: ["SuperAdmin", "Admin"],
+  },
+  {
+    // Агааржуулагчийн одоогийн төлөв + температур/чийгшлийн тайлан
+    label: "Серверийн өрөө",
+    path: "/server-room",
+    icon: Thermometer,
     roles: ["SuperAdmin", "Admin"],
   },
   {

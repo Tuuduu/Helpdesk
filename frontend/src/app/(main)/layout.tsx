@@ -98,7 +98,9 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
       <MobileNav />
       <main
         className={cn(
-          "flex-1 flex flex-col h-screen transition-all duration-300 relative z-[2]",
+          // min-w-0: өргөн хүснэгттэй хуудас гар утсан дээр дэлгэцээс хэтэрч
+          // тасрахгүй — хүснэгт өөрийн хүрээндээ хөндлөн гүйлгэгдэнэ
+          "flex-1 min-w-0 flex flex-col h-screen transition-all duration-300 relative z-[2]",
           "md:ml-20",
           isCollapsed ? "lg:ml-20" : "lg:ml-64"
         )}

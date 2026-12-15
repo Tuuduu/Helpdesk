@@ -8,6 +8,7 @@ using BishreltHelpdesk.Domain.Interfaces;
 using BishreltHelpdesk.Domain.Interfaces.Repositories;
 using BishreltHelpdesk.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BishreltHelpdesk.Infrastructure.Services;
 
@@ -21,6 +22,8 @@ public class TicketService : ITicketService
 
     private readonly INotificationService _notifications;
     private readonly IRealtimeNotifier _realtime;
+    private readonly IExternalNotifier _external;
+    private readonly ILogger<TicketService> _logger;
 
     public TicketService(
         ITicketRepository ticketRepository,
@@ -29,7 +32,9 @@ public class TicketService : ITicketService
         ICurrentUserService currentUser,
         AppDbContext context,
         INotificationService notifications,
-        IRealtimeNotifier realtime)
+        IRealtimeNotifier realtime,
+        IExternalNotifier external,
+        ILogger<TicketService> logger)
     {
         _ticketRepository = ticketRepository;
         _userRepository = userRepository;
@@ -38,10 +43,16 @@ public class TicketService : ITicketService
         _context = context;
         _notifications = notifications;
         _realtime = realtime;
+        _external = external;
+        _logger = logger;
     }
 
-    /// <summary>Шинэ тикетийн талаар идэвхтэй Admin/SuperAdmin нарт мэдэгдэнэ</summary>
-    private async Task NotifyAdminsOfNewTicketAsync(Ticket ticket)
+    /// <summary>
+    /// Шинэ тикетийн талаар мэдэгдэнэ:
+    ///  - идэвхтэй Admin/SuperAdmin бүрт систем доторх мэдэгдэл (хонх + дуут дохио),
+    ///  - Teams-ийн групп чат / жагсаалтын имэйл рүү НЭГ удаа (админ бүрээр давтахгүй).
+    /// </summary>
+    private async Task NotifyAdminsOfNewTicketAsync(Ticket ticket, string? callTypeLabel)
     {
         var adminIds = await _context.Users
             .Where(u => u.IsActive
@@ -57,8 +68,84 @@ public class TicketService : ITicketService
                 title: "Шинэ тикет",
                 message: $"{ticket.TicketNumber} — {ticket.Title} ({ticket.FullName})",
                 type: "Ticket.Created",
-                relatedTicketId: ticket.Id);
+                relatedTicketId: ticket.Id,
+                sendExternal: false);
         }
+
+        await AnnounceNewTicketAsync(ticket, callTypeLabel);
+    }
+
+    /// <summary>Teams групп чат + жагсаалтын имэйл рүү шинэ тикетийг нэг удаа зарлана</summary>
+    private async Task AnnounceNewTicketAsync(Ticket ticket, string? callTypeLabel)
+    {
+        try
+        {
+            var companyName = await _context.Companies
+                .Where(c => c.Id == ticket.CompanyId)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync();
+
+            var notification = BuildTicketAnnouncement(
+                    "Шинэ дуудлага ирлээ",
+                    $"{ticket.TicketNumber} — {ticket.Title}",
+                    ticket.Id, ticket.FullName, ticket.Position, ticket.Department,
+                    companyName, ticket.PhoneNumber, ticket.ComputerNumber,
+                    callTypeLabel ?? ticket.CallType, ticket.Priority)
+                .AddFact("Тайлбар", Shorten(ticket.Description, 400));
+
+            // Fire-and-forget: Teams/имэйлийн удаашрал тикет үүсгэхийг барихгүй.
+            // SendGroupAsync нь дуудагчийн DbContext-ийг хэрэглэдэггүй (өөрийн scope нээдэг).
+            var external = _external;
+            _ = Task.Run(() => external.SendGroupAsync(GroupEvent.NewTicket, notification));
+        }
+        catch (Exception ex)
+        {
+            // Мэдэгдлийн алдаа тикет үүсгэхийг унагахгүй
+            _logger.LogWarning(ex, "Шинэ тикетийн нийтийн мэдэгдлийг бэлтгэхэд алдаа ({Ticket})", ticket.TicketNumber);
+        }
+    }
+
+    /// <summary>
+    /// Тикетийн нийтийн мэдэгдлийн (шинэ тикет, хариу өгөөгүй тикет) нийтлэг хэлбэр.
+    /// </summary>
+    public static GroupNotification BuildTicketAnnouncement(
+        string title, string message, Guid ticketId,
+        string fullName, string? position, string? department,
+        string? companyName, string? phoneNumber, string? computerNumber,
+        string? callType, TicketPriority priority)
+    {
+        var requester = string.Join(", ",
+            new[] { fullName, position, department }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        return new GroupNotification
+            {
+                Title = title,
+                Message = message,
+                LinkPath = $"/tickets/{ticketId}",
+                LinkLabel = "Тикетийг нээх",
+            }
+            .AddFact("Хүсэлт гаргагч", requester)
+            .AddFact("Компани", companyName)
+            .AddFact("Утас", phoneNumber)
+            .AddFact("Компьютер", computerNumber)
+            .AddFact("Төрөл", callType)
+            .AddFact("Зэрэглэл", PriorityLabel(priority));
+    }
+
+    public static string PriorityLabel(TicketPriority priority) => priority switch
+    {
+        TicketPriority.Low => "Бага",
+        TicketPriority.Medium => "Дунд",
+        TicketPriority.High => "Өндөр",
+        TicketPriority.Urgent => "Яаралтай",
+        _ => priority.ToString(),
+    };
+
+    private static string? Shorten(string? text, int max)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var t = text.Trim();
+        return t.Length <= max ? t : t[..max].TrimEnd() + "…";
     }
 
     public async Task<TicketResponse> CreateAsync(CreateTicketRequest request)
@@ -108,7 +195,7 @@ public class TicketService : ITicketService
         await _unitOfWork.SaveChangesAsync();
 
         // Мэдэгдэл + бодит цагийн шинэчлэлт (админд мэдэгдэл → дуут мэдэгдэл автомат)
-        await NotifyAdminsOfNewTicketAsync(ticket);
+        await NotifyAdminsOfNewTicketAsync(ticket, callTypeConfig?.Label);
         await _realtime.TicketsChangedAsync();
 
         return await GetByIdAsync(ticket.Id);
@@ -158,7 +245,7 @@ public class TicketService : ITicketService
         await _unitOfWork.SaveChangesAsync();
 
         // Мэдэгдэл + бодит цагийн шинэчлэлт (зочны тикет — админд мэдэгдэл → дуут мэдэгдэл)
-        await NotifyAdminsOfNewTicketAsync(ticket);
+        await NotifyAdminsOfNewTicketAsync(ticket, callTypeConfig?.Label);
         await _realtime.TicketsChangedAsync();
 
         var company = await _context.Companies.FindAsync(request.CompanyId);

@@ -75,13 +75,18 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 builder.Services.AddHttpClient();
+// Мэдэгдлийн тохиргоо (Тохиргоо → Мэдэгдэл): app_configs-оос уншиж санах ойд барина
+builder.Services.AddSingleton<INotificationSettingsStore, NotificationSettingsStore>();
 builder.Services.AddScoped<IExternalNotifier, ExternalNotifier>();
+// Хариу өгөөгүй тикетийн сануулга
+builder.Services.AddHostedService<TicketEscalationBackgroundService>();
 
 // ── Серверийн өрөөний агааржуулагчийн хяналт (Modbus RTU over TCP) ──
 builder.Services.AddSingleton<IAcStatusStore, AcStatusStore>();
 builder.Services.AddSingleton<IAcReader, ModbusAcReader>();
 builder.Services.AddSingleton<AcPollTrigger>();
 builder.Services.AddHostedService<AcMonitorBackgroundService>();
+builder.Services.AddScoped<IAcReportService, AcReportService>();
 
 // ──────────────────────────────────────────────
 // Authentication (JWT Bearer)

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import {
+  BarChart3,
   Thermometer,
   Droplets,
   Snowflake,
@@ -41,8 +43,11 @@ function formatUntil(iso: string): string {
  * Хянах самбар дээрх серверийн өрөөний агааржуулагчийн дэлгэрэнгүй карт.
  * Температур/чийгшлийг хязгаарын зурвасан дээр байрлуулж харуулна.
  * SuperAdmin эндээс агааржуулагчийн мэдэгдлийг (бүх админд) түр унтрааж болно.
+ *
+ * showReportLink — температур/чийгшлийн тайлангийн хуудас руу очих холбоос
+ * (тайлангийн хуудас дотроо харуулахгүй).
  */
-export function AcStatusCard() {
+export function AcStatusCard({ showReportLink = true }: { showReportLink?: boolean } = {}) {
   const { status, loading, refresh } = useAcStatus();
   const { isSuperAdmin } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -243,23 +248,38 @@ export function AcStatusCard() {
           {status.thresholdsCustom && " · хязгаарыг гараар тохируулсан"}
         </span>
 
-        {isSuperAdmin && (
+        {(isSuperAdmin || showReportLink) && (
           <div className="inline-flex items-center gap-2.5 ml-auto flex-wrap">
+            {/* Температур/чийгшлийн түүх, тайлан (Excel) */}
+            {showReportLink && (
+              <Link
+                href="/server-room"
+                title="Температур, чийгшлийн түүх ба тайлан"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold rounded-[8px] px-2 py-0.5 transition-colors hover:text-[var(--text)]"
+                style={{ background: "var(--surface2)", color: "var(--text2)", border: "1px solid var(--hair)" }}
+              >
+                <BarChart3 className="w-3.5 h-3.5" strokeWidth={2} />
+                Тайлан
+              </Link>
+            )}
+
             {/* SuperAdmin: температур/чийгшлийн хязгаарыг гараар тохируулах */}
-            <button
-              type="button"
-              onClick={() => setThresholdsOpen(true)}
-              disabled={busy}
-              title="Температур, чийгшлийн сэрэмжлэлийн хязгаарыг тохируулах"
-              className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold rounded-[8px] px-2 py-0.5 transition-colors disabled:opacity-50 hover:text-[var(--text)]"
-              style={{ background: "var(--surface2)", color: "var(--text2)", border: "1px solid var(--hair)" }}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2} />
-              Хязгаар
-            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setThresholdsOpen(true)}
+                disabled={busy}
+                title="Температур, чийгшлийн сэрэмжлэлийн хязгаарыг тохируулах"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold rounded-[8px] px-2 py-0.5 transition-colors disabled:opacity-50 hover:text-[var(--text)]"
+                style={{ background: "var(--surface2)", color: "var(--text2)", border: "1px solid var(--hair)" }}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2} />
+                Хязгаар
+              </button>
+            )}
 
             {/* SuperAdmin: агааржуулагчийн мэдэгдлийг (бүх админд) түр унтраах */}
-            {!status.alertsMuted && (
+            {isSuperAdmin && !status.alertsMuted && (
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <BellOff className="w-3.5 h-3.5" strokeWidth={2} />
                 <select

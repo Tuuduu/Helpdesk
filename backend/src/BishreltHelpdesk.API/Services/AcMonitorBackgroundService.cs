@@ -1,5 +1,6 @@
 using BishreltHelpdesk.Application.DTOs.Monitoring;
 using BishreltHelpdesk.Application.Interfaces;
+using BishreltHelpdesk.Domain.Entities;
 using BishreltHelpdesk.Domain.Enums;
 using BishreltHelpdesk.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,9 @@ namespace BishreltHelpdesk.API.Services;
 /// <summary>
 /// Серверийн өрөөний агааржуулагчийг тогтмол уншиж, төлөвийг санах ойд
 /// шинэчилж, хязгаараас давсан эсвэл холбогдохгүй болсон үед админуудад
-/// мэдэгдэл (систем дотор + имэйл + Teams) илгээнэ.
+/// систем дотор мэдэгдэж, Teams-ийн групп чат / жагсаалтын имэйл рүү НЭГ удаа
+/// зарлана (Тохиргоо → Мэдэгдэл). Уншилт бүрийг түүхэнд (ac_readings) бичнэ —
+/// температур/чийгшлийн тайланд зориулав.
 ///
 /// Спам болохоос сэргийлж:
 ///  - нөхцөл ШИНЭЭР үүсэх үед л мэдэгдэнэ,
@@ -46,6 +49,12 @@ public class AcMonitorBackgroundService : BackgroundService
 
     /// <summary>Сүүлийн realtime push (хугацаа хуучрахаас сэргийлэх heartbeat-д)</summary>
     private DateTime _lastPushAt = DateTime.MinValue;
+
+    /// <summary>Түүхийн хуучин мөрүүдийг сүүлд цэвэрлэсэн хугацаа (өдөрт нэг удаа)</summary>
+    private DateTime _lastHistoryCleanupAt = DateTime.MinValue;
+
+    /// <summary>Түүх бичихэд сүүлд алдаа логлосон хугацаа (45 сек тутам давтахгүй)</summary>
+    private DateTime _lastHistoryErrorLogAt = DateTime.MinValue;
 
     private enum AlertKind { Offline, TempHigh, TempLow, HumidityHigh, HumidityLow, SensorFault }
 
@@ -120,6 +129,10 @@ public class AcMonitorBackgroundService : BackgroundService
     /// <summary>Хилийн ойролцоо чичрэхээс сэргийлэх зай</summary>
     private double Hysteresis =>
         _config.GetValue<double?>("AirConditioner:Hysteresis") ?? 0.5;
+
+    /// <summary>Уншилтын түүхийг (ac_readings) хэдэн хоног хадгалах</summary>
+    private int HistoryRetentionDays =>
+        Math.Max(7, _config.GetValue<int?>("AirConditioner:HistoryRetentionDays") ?? 400);
 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -333,6 +346,8 @@ public class AcMonitorBackgroundService : BackgroundService
 
         _store.Set(status);
 
+        await LogReadingAsync(status, readOk, now, ct);
+
         // Push нь мэдэгдлийн боловсруулалтыг зогсоох ёсгүй — тусад нь хамгаална.
         // Утга өөрчлөгдсөн үед л түлхэнэ; гэхдээ UI дээрх "сүүлд уншсан"
         // хугацаа хуучин харагдахгүйн тулд 2 минут тутам дор хаяж нэг удаа.
@@ -356,6 +371,59 @@ public class AcMonitorBackgroundService : BackgroundService
 
     private static double? RoundOrNull(double? value) =>
         value is double v ? Math.Round(v, 1) : null;
+
+    /// <summary>
+    /// Уншилтыг түүхэнд (ac_readings) бичнэ — температур/чийгшлийн тайланд зориулав.
+    /// Түүх бичих алдаа хяналт, сэрэмжлэлийг зогсоохгүй. Тусдаа scope хэрэглэнэ:
+    /// энд гарсан алдаа мэдэгдлийн DbContext-д "бичигдээгүй мөр" болж үлдэхгүй.
+    /// </summary>
+    private async Task LogReadingAsync(
+        AcStatusResponse status, bool readOk, DateTime now, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var state = !readOk
+                ? (status.State == AcState.Offline ? AcReadingLog.StateOffline : AcReadingLog.StateNoData)
+                : status.State switch
+                {
+                    AcState.Alert => AcReadingLog.StateAlert,
+                    AcState.SensorFault => AcReadingLog.StateSensorFault,
+                    _ => AcReadingLog.StateOk,
+                };
+
+            db.AcReadings.Add(new AcReadingLog
+            {
+                ReadAt = now,
+                // Уншилт амжилтгүй үед status нь ӨМНӨХ утгыг агуулдаг — түүхэнд бичихгүй
+                TemperatureC = readOk ? status.TemperatureC : null,
+                HumidityPercent = readOk ? status.HumidityPercent : null,
+                State = state,
+            });
+            await db.SaveChangesAsync(ct);
+
+            if (now - _lastHistoryCleanupAt >= TimeSpan.FromHours(24))
+            {
+                _lastHistoryCleanupAt = now;
+                var cutoff = now.AddDays(-HistoryRetentionDays);
+                var deleted = await db.AcReadings.Where(r => r.ReadAt < cutoff).ExecuteDeleteAsync(ct);
+                if (deleted > 0)
+                    _logger.LogInformation(
+                        "Агааржуулагчийн түүх: {Days} хоногоос хуучин {Count} мөр устгагдлаа",
+                        HistoryRetentionDays, deleted);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (now - _lastHistoryErrorLogAt >= TimeSpan.FromHours(1))
+            {
+                _lastHistoryErrorLogAt = now;
+                _logger.LogWarning(ex, "Агааржуулагчийн уншилтыг түүхэнд бичиж чадсангүй");
+            }
+        }
+    }
 
     /// <summary>Аль хэмжигдэхүүнийг хянах боломжгүй болсныг (мэдэгдлийн өгүүлбэрт)</summary>
     private static string UnmonitoredText(AcStatusResponse s) =>
@@ -515,21 +583,25 @@ public class AcMonitorBackgroundService : BackgroundService
         if (admins.Count == 0) return;
 
         foreach (var kind in newAlerts)
-            if (await NotifyAllAsync(notifications, admins, kind, false, status))
+            if (await NotifyAllAsync(scope, notifications, admins, kind, false, status, ct))
                 _notifiedAt[kind] = now;                      // амжилттай илгээснийх нь дараа
 
         foreach (var kind in recovered)
-            if (await NotifyAllAsync(notifications, admins, kind, true, status))
+            if (await NotifyAllAsync(scope, notifications, admins, kind, true, status, ct))
             {
                 _notifiedAt.Remove(kind);
                 _clearedSince.Remove(kind);
             }
     }
 
-    /// <summary>Бүх админд илгээж, ядаж нэгд нь хүрсэн эсэхийг буцаана</summary>
+    /// <summary>
+    /// Бүх админд систем дотор мэдэгдэж, ядаж нэгд нь хүрсэн эсэхийг буцаана.
+    /// Хүрсэн бол Teams-ийн групп чат / жагсаалтын имэйл рүү НЭГ удаа зарлана
+    /// (админ бүрээр давтахгүй).
+    /// </summary>
     private async Task<bool> NotifyAllAsync(
-        INotificationService notifications, List<Guid> admins,
-        AlertKind kind, bool recovered, AcStatusResponse status)
+        IServiceScope scope, INotificationService notifications, List<Guid> admins,
+        AlertKind kind, bool recovered, AcStatusResponse status, CancellationToken ct)
     {
         var (title, message) = BuildAlertText(kind, recovered, status);
         var delivered = 0;
@@ -542,7 +614,8 @@ public class AcMonitorBackgroundService : BackgroundService
                     recipientId: adminId,
                     title: title,
                     message: message,
-                    type: recovered ? "AC.Recovered" : "AC.Alert");
+                    type: recovered ? "AC.Recovered" : "AC.Alert",
+                    sendExternal: false);
                 delivered++;
             }
             catch (Exception ex)
@@ -553,10 +626,40 @@ public class AcMonitorBackgroundService : BackgroundService
         }
 
         if (delivered > 0)
+        {
             _logger.LogInformation(
                 "Агааржуулагчийн мэдэгдэл: {Title} → {Count} админд", title, delivered);
+            await AnnounceAsync(scope, title, message, recovered, status, ct);
+        }
 
         return delivered > 0;
+    }
+
+    /// <summary>Teams групп чат + жагсаалтын имэйл рүү нэг удаа зарлана (алдаа хяналтыг зогсоохгүй)</summary>
+    private async Task AnnounceAsync(
+        IServiceScope scope, string title, string message, bool recovered,
+        AcStatusResponse s, CancellationToken ct)
+    {
+        try
+        {
+            var external = scope.ServiceProvider.GetRequiredService<IExternalNotifier>();
+            var notification = new GroupNotification
+                {
+                    Title = title,
+                    Message = message,
+                    LinkPath = "/server-room",
+                    LinkLabel = "Серверийн өрөөг харах",
+                    Tone = recovered ? NotificationTone.Good : NotificationTone.Warning,
+                }
+                .AddFact("Температурын хязгаар", $"{s.Thresholds.TempMin:0.#} – {s.Thresholds.TempMax:0.#} °C")
+                .AddFact("Чийгшлийн хязгаар", $"{s.Thresholds.HumidityMin:0.#} – {s.Thresholds.HumidityMax:0.#} %RH");
+
+            await external.SendGroupAsync(GroupEvent.ServerRoom, notification, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Агааржуулагчийн нийтийн мэдэгдэл (Teams/имэйл) илгээхэд алдаа");
+        }
     }
 
     private static (string Title, string Message) BuildAlertText(

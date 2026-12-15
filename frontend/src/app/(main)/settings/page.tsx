@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {
-  Plus, Pencil, Trash2, Building2, Phone, Palette, Sun, Moon, Monitor, Users as UsersIcon, ArrowLeftRight, BookUser,
+  Plus, Pencil, Trash2, Building2, Phone, Palette, Sun, Moon, Monitor, Users as UsersIcon, ArrowLeftRight, BookUser, Bell,
 } from "lucide-react";
 import { DepartmentsTab } from "@/components/settings/DepartmentsTab";
 import { TransferWorkflowTab } from "@/components/settings/TransferWorkflowTab";
 import { VendorTypesTab } from "@/components/settings/VendorTypesTab";
+import { NotificationsTab } from "@/components/settings/NotificationsTab";
 import { api } from "@/lib/api";
 import { RoleGuard } from "@/components/shared/RoleGuard";
 import {
@@ -57,7 +58,7 @@ interface Company {
   createdAt: string;
 }
 
-type Tab = "companies" | "departments" | "transferWorkflow" | "callTypes" | "vendorTypes" | "branding" | "appearance";
+type Tab = "companies" | "departments" | "transferWorkflow" | "callTypes" | "vendorTypes" | "notifications" | "branding" | "appearance";
 
 // ── Main page ──────────────────────────────────────────────────────
 
@@ -72,6 +73,8 @@ export default function SettingsPage() {
     { id: "callTypes" as Tab,   label: "Дуудлагын төрөл", icon: <Phone className="w-4 h-4" /> },
     // Харилцагч лавлах харах эрхгүй бол төрлийн tab нь ч 403 өгөх тул нууна
     { id: "vendorTypes" as Tab, label: "Харилцагч төрөл", icon: <BookUser className="w-4 h-4" />, hidden: !canViewVendors },
+    // Teams групп чат / имэйл мэдэгдлийн тохиргоо (хаашаа, юуг илгээх)
+    { id: "notifications" as Tab, label: "Мэдэгдэл",      icon: <Bell className="w-4 h-4" />, superAdminOnly: true },
     { id: "appearance" as Tab,  label: "Харагдах байдал", icon: <Palette className="w-4 h-4" /> },
     { id: "branding" as Tab,    label: "Брэнд",           icon: <Monitor className="w-4 h-4" />, superAdminOnly: true },
   ];
@@ -103,6 +106,7 @@ export default function SettingsPage() {
         {activeTab === "transferWorkflow" && <TransferWorkflowTab />}
         {activeTab === "callTypes"  && <CallTypesTab />}
         {activeTab === "vendorTypes" && <VendorTypesTab />}
+        {activeTab === "notifications" && isSuperAdmin && <NotificationsTab />}
         {activeTab === "appearance" && <AppearanceTab />}
         {activeTab === "branding"   && isSuperAdmin && <BrandingTab />}
       </div>

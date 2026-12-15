@@ -85,7 +85,7 @@ public class NotificationService : INotificationService
             await _realtime.NotificationsChangedAsync(_currentUser.UserId.Value);
     }
 
-    public async Task CreateAsync(Guid recipientId, string title, string message, string type, Guid? relatedTicketId = null, Guid? relatedTransferId = null)
+    public async Task CreateAsync(Guid recipientId, string title, string message, string type, Guid? relatedTicketId = null, Guid? relatedTransferId = null, bool sendExternal = true)
     {
         var notification = new Notification
         {
@@ -106,6 +106,10 @@ public class NotificationService : INotificationService
         // Бодит цагийн push — хонхны тоо шууд шинэчлэгдэнэ + шинэ мэдэгдлийн дуут дохио
         await _realtime.NotificationsChangedAsync(recipientId);
         await _realtime.NotificationAddedAsync(recipientId);
+
+        // Олон хүнд зэрэг очих үйл явдлыг (шинэ тикет, серверийн өрөө) дуудагч нь
+        // IExternalNotifier.SendGroupAsync-аар НЭГ удаа зарладаг — энд давтахгүй.
+        if (!sendExternal) return;
 
         // Outlook/Teams — fire-and-forget (SMTP удаашрал үндсэн үйлдлийг барихгүй).
         // Хэрэглэгчийн мэдээллийг DbContext-ээс УРЬДЧИЛЖ уншиж, задгай утга дамжуулна.

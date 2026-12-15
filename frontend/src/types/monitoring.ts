@@ -44,3 +44,47 @@ export interface AcStatusResponse {
   /** Хэн унтраасан */
   alertsMutedBy?: string | null;
 }
+
+// ── Температур/чийгшлийн тайлан ──────────────────────────────────
+
+export interface AcReportStats {
+  /** Уншилтын (оролдлогын) тоо */
+  samples: number;
+  tempMin?: number | null;
+  tempAvg?: number | null;
+  tempMax?: number | null;
+  humidityMin?: number | null;
+  humidityAvg?: number | null;
+  humidityMax?: number | null;
+  okSamples: number;
+  alertSamples: number;
+  sensorFaultSamples: number;
+  offlineSamples: number;
+}
+
+export interface AcReportSummary extends AcReportStats {
+  firstReadAt?: string | null;
+  lastReadAt?: string | null;
+}
+
+export interface AcReportPoint extends AcReportStats {
+  /** Нэгтгэсэн хугацааны эхлэл (ISO, UTC) */
+  time: string;
+}
+
+export interface AcReportDay extends AcReportStats {
+  /** Орон нутгийн өдөр (yyyy-MM-dd) */
+  date: string;
+}
+
+export interface AcReportResponse {
+  from: string;
+  to: string;
+  timeZone: string;
+  /** Графикийн нэг цэгт нэгтгэсэн хугацаа (минут) */
+  bucketMinutes: number;
+  summary: AcReportSummary;
+  thresholds: AcThresholds;
+  series: AcReportPoint[];
+  daily: AcReportDay[];
+}
